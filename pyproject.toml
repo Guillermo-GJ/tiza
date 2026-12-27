@@ -1,0 +1,33 @@
+[project]
+name = "tiza"
+description = "A fast desktop whiteboard for notes, exercises and online lessons"
+readme = "README.md"
+requires-python = ">=3.11"
+dynamic = ["version"]
+authors = [{ name = "Guillermo-GJ" }]
+dependencies = ["PyQt6-WebEngine>=6.4"]
+
+[project.scripts]
+tiza = "tiza.__main__:main"
+
+[project.urls]
+Repository = "https://github.com/Guillermo-GJ/tiza"
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["tiza*"]
+
+[tool.setuptools.package-data]
+tiza = ["web/**/*"]
+
+[tool.setuptools.dynamic]
+version = { attr = "tiza.__version__" }
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]

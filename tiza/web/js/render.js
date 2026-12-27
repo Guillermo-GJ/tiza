@@ -1,0 +1,183 @@
+// Drawing on canvas: items, paper and A4 page marks.
+import { assetUrl } from './api.js';
+import { inkColor } from './color.js';
+import { A4, tracePath } from './geometry.js';
+
+export const PAPER_COLOR = { light: '#ffffff', dark: '#2b3c36' };
+export const FONT = 'Ubuntu, system-ui, "Segoe UI", Roboto, sans-serif';
+export const LINE_HEIGHT = 1.3;
+export const GRID_STEP = 24;
+export const HIGHLIGHTER_OPACITY = 0.35;
+
+// ------------------------------------------------------------------ pictures
+const pictures = new Map();
+
+/** Picture of an asset: { img, loaded, ready }. `onLoad` is called only if it was not loaded. */
+export function getPicture(asset, onLoad) {
+  let picture = pictures.get(asset);
+  if (!picture) {
+    picture = { img: new Image(), loaded: false };
+    picture.ready = new Promise((resolve) => {
+      picture.img.onload = () => {
+        picture.loaded = true;
+        resolve(true);
+      };
+      picture.img.onerror = () => {
+        pictures.delete(asset);
+        resolve(false);
+      };
+    });
+    picture.img.src = assetUrl(asset);
+    pictures.set(asset, picture);
+  }
+  if (!picture.loaded && onLoad) picture.ready.then((ok) => ok && onLoad());
+  return picture;
+}
+
+export const loadPictures = (items) =>
+  Promise.all(items.filter((i) => i.type === 'image').map((i) => getPicture(i.asset).ready));
+
+// ------------------------------------------------------------------ text
+const ruler = document.createElement('canvas').getContext('2d');
+
+export function measureText(text, size) {
+  ruler.font = `${size}px ${FONT}`;
+  const lines = text.split('\n');
+  const width = Math.max(...lines.map((line) => ruler.measureText(line).width));
+  return { w: Math.max(size * 0.5, width), h: lines.length * size * LINE_HEIGHT };
+}
+
+// ------------------------------------------------------------------ items
+// From afar, strokes use fewer points: the difference is under a pixel and they draw much faster.
+const DETAIL_LEVELS = [
+  { minZoom: 0.5, spacing: 0 },
+  { minZoom: 0.25, spacing: 3 },
+  { minZoom: 0, spacing: 7 },
+].map((level) => ({ ...level, paths: new WeakMap() }));
+
+function pathOf(stroke, zoom) {
+  const isShort = stroke.points.length < 12;
+  const level = isShort ? DETAIL_LEVELS[0] : DETAIL_LEVELS.find((l) => zoom >= l.minZoom);
+  let path = level.paths.get(stroke);
+  if (!path) {
+    path = new Path2D();
+    if (level.spacing) traceCoarse(stroke.points, level.spacing, path);
+    else tracePath(stroke, path);
+    level.paths.set(stroke, path);
+  }
+  return path;
+}
+
+function traceCoarse(points, spacing, path) {
+  let [x, y] = points;
+  path.moveTo(x, y);
+  for (let i = 2; i < points.length - 2; i += 2) {
+    if (Math.abs(points[i] - x) + Math.abs(points[i + 1] - y) < spacing) continue;
+    [x, y] = [points[i], points[i + 1]];
+    path.lineTo(x, y);
+  }
+  path.lineTo(points.at(-2) + 0.01, points.at(-1));
+}
+
+/** Draw an item. The context has to be in board coordinates already. */
+export function drawItem(ctx, item, { dark, zoom = 1, onLoad } = {}) {
+  if (item.type === 'stroke') return drawStroke(ctx, item, dark, zoom);
+  ctx.save();
+  ctx.translate(item.x, item.y);
+  ctx.rotate(item.angle || 0);
+  if (item.type === 'image') drawImage(ctx, item, onLoad);
+  else drawText(ctx, item, dark);
+  ctx.restore();
+}
+
+function drawStroke(ctx, stroke, dark, zoom) {
+  ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.lineWidth = stroke.width;
+  ctx.strokeStyle = stroke.highlighter ? stroke.color : inkColor(stroke.color, dark);
+  if (stroke.highlighter) ctx.globalAlpha = HIGHLIGHTER_OPACITY;
+  ctx.stroke(pathOf(stroke, zoom));
+  ctx.globalAlpha = 1;
+}
+
+function drawImage(ctx, item, onLoad) {
+  const { img, loaded } = getPicture(item.asset, onLoad);
+  const [left, top] = [-item.w / 2, -item.h / 2];
+  if (!loaded) {
+    ctx.fillStyle = 'rgba(128, 128, 128, .15)';
+    ctx.fillRect(left, top, item.w, item.h);
+    return;
+  }
+  const { naturalWidth: W, naturalHeight: H } = img;
+  const [cx, cy, cw, ch] = item.crop;
+  ctx.scale(item.flipX || 1, item.flipY || 1);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, cx * W, cy * H, cw * W, ch * H, left, top, item.w, item.h);
+}
+
+function drawText(ctx, item, dark) {
+  ctx.font = `${item.size}px ${FONT}`;
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = inkColor(item.color, dark);
+  item.text.split('\n').forEach((line, i) => {
+    ctx.fillText(line, -item.w / 2, -item.h / 2 + (i + 0.5) * item.size * LINE_HEIGHT);
+  });
+}
+
+// ------------------------------------------------------------------ paper
+/** Paper pattern over the given box, in board coordinates. */
+export function drawBackground(ctx, background, zoom, box, dark) {
+  if (background === 'blank') return;
+  let step = GRID_STEP;
+  while (step * zoom < 11) step *= 4;
+  const x0 = Math.floor(box[0] / step) * step;
+  const y0 = Math.floor(box[1] / step) * step;
+  const color = dark ? '205, 235, 222' : '40, 95, 150';
+  if (background === 'dots') {
+    ctx.fillStyle = `rgba(${color}, ${dark ? 0.32 : 0.38})`;
+    const radius = 1.1 / Math.min(1.5, Math.max(0.6, zoom));
+    for (let y = y0; y <= box[3]; y += step) {
+      for (let x = x0; x <= box[2]; x += step) {
+        ctx.fillRect(x - radius, y - radius, 2 * radius, 2 * radius);
+      }
+    }
+    return;
+  }
+  ctx.strokeStyle = `rgba(${color}, ${dark ? 0.12 : 0.17})`;
+  ctx.lineWidth = 1 / zoom;
+  ctx.beginPath();
+  if (background === 'grid') {
+    for (let x = x0; x <= box[2]; x += step) {
+      ctx.moveTo(x, box[1]);
+      ctx.lineTo(x, box[3]);
+    }
+  }
+  const rowStep = rowHeight(background, step);
+  for (let y = Math.floor(box[1] / rowStep) * rowStep; y <= box[3]; y += rowStep) {
+    ctx.moveTo(box[0], y);
+    ctx.lineTo(box[2], y);
+  }
+  ctx.stroke();
+}
+
+export const rowHeight = (background, step = GRID_STEP) =>
+  background === 'lines' ? step * 1.5 : step;
+
+export const pageSize = (orientation) => (orientation === 'landscape' ? { w: A4.h, h: A4.w } : A4);
+
+export function drawPageMarks(ctx, orientation, zoom, box, dark) {
+  const { w, h } = pageSize(orientation);
+  ctx.strokeStyle = dark ? 'rgba(255, 214, 120, .5)' : 'rgba(190, 60, 40, .4)';
+  ctx.lineWidth = 1.2 / zoom;
+  ctx.setLineDash([8 / zoom, 6 / zoom]);
+  ctx.beginPath();
+  for (let x = Math.floor(box[0] / w) * w; x <= box[2]; x += w) {
+    ctx.moveTo(x, box[1]);
+    ctx.lineTo(x, box[3]);
+  }
+  for (let y = Math.floor(box[1] / h) * h; y <= box[3]; y += h) {
+    ctx.moveTo(box[0], y);
+    ctx.lineTo(box[2], y);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
