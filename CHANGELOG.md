@@ -3,6 +3,12 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- New icon: a piece of chalk writing its own initial, which is also a plus sign.
+
 ## [0.2.1] - 2026-12-27
 
 ### Added
