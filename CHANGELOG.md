@@ -13,6 +13,7 @@ follows [Semantic Versioning](https://semver.org/).
 
 - New icon: a piece of chalk writing its own initial, which is also a plus sign.
 - The dark theme is gray instead of green.
+- The button to create a board is now an icon.
 
 ### Fixed
 

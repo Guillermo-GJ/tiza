@@ -90,7 +90,7 @@ export function openLibrary(root, options) {
         updateButton(),
         languageButton,
         themeButton,
-        newBoardButton(),
+        iconButton('plus', t('board.new'), createBoard, { class: 'icon-button primary' }),
       ),
       sidebar,
       h('main', {}, heading, grid),
