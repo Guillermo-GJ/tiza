@@ -57,6 +57,8 @@ O ábrela desde la terminal:
 python3 -m tiza
 ```
 
+Para actualizarla, haz `git pull` y vuelve a añadirla al menú.
+
 Las pizarras se guardan en `~/Tiza`. Para hacer una copia de seguridad basta con copiar esa carpeta.
 
 Funciona con ratón y con cualquier tableta gráfica. Para la ISKN Repaper en Linux existe

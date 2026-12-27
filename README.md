@@ -56,6 +56,8 @@ Or open it from the terminal:
 python3 -m tiza
 ```
 
+To update it, run `git pull` and add it to the menu again.
+
 Boards are saved in `~/Tiza`. Copying that folder is all it takes to make a backup.
 
 It works with a mouse and with any graphics tablet. For the ISKN Repaper on Linux there is
