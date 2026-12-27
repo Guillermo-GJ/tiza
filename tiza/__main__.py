@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import argparse
 import errno
+import hashlib
+import shutil
 import sys
 from pathlib import Path
 
@@ -32,6 +34,23 @@ Terminal=false
 """
 
 
+def install_icon() -> Path:
+    """Copy the icon under a name that depends on its content.
+
+    GNOME keeps icons in memory by path: a new icon in the same file is not seen until the next
+    login.
+    """
+    source = WEB_ROOT / "icon.svg"
+    folder = Path.home() / ".local/share/tiza"
+    folder.mkdir(parents=True, exist_ok=True)
+    icon = folder / f"icon-{hashlib.sha256(source.read_bytes()).hexdigest()[:8]}.svg"
+    shutil.copyfile(source, icon)
+    for old in folder.glob("icon-*.svg"):
+        if old != icon:
+            old.unlink()
+    return icon
+
+
 def install() -> int:
     """Add the app to the applications menu (Linux)."""
     if not sys.platform.startswith("linux"):
@@ -44,7 +63,7 @@ def install() -> int:
         old.unlink()
     entry = applications / "tiza.desktop"
     project = Path(__file__).resolve().parent.parent
-    text = DESKTOP_ENTRY.format(python=sys.executable, project=project, icon=WEB_ROOT / "icon.svg")
+    text = DESKTOP_ENTRY.format(python=sys.executable, project=project, icon=install_icon())
     entry.write_text(text, "utf-8")
     print(f"Added to the applications menu: {entry}")
     return 0
