@@ -3,6 +3,12 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- The icon looked bigger than those of other apps in the dock.
+
 ## [0.3.0] - 2026-12-27
 
 ### Added
