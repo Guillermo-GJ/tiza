@@ -3,6 +3,8 @@ name = "tiza"
 description = "A fast desktop whiteboard for notes, exercises and online lessons"
 readme = "README.md"
 requires-python = ">=3.11"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
 dynamic = ["version"]
 authors = [{ name = "Guillermo-GJ" }]
 dependencies = ["PyQt6-WebEngine>=6.4"]
@@ -14,7 +16,7 @@ tiza = "tiza.__main__:main"
 Repository = "https://github.com/Guillermo-GJ/tiza"
 
 [build-system]
-requires = ["setuptools>=69"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]

@@ -1,6 +1,7 @@
 {
   "name": "tiza",
   "private": true,
+  "license": "GPL-3.0-only",
   "type": "module",
   "description": "Development tools for the interface of Tiza. The app itself has no build step.",
   "scripts": {
