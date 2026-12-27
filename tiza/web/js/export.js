@@ -166,7 +166,7 @@ function writeBackground(page, background, box, dark) {
   const x0 = Math.ceil(box[0] / GRID_STEP) * GRID_STEP;
   const y0 = Math.ceil(box[1] / rowStep) * rowStep;
   const lightColor = dots ? '0.68 0.75 0.83' : '0.86 0.9 0.94';
-  page.write(`q ${dark ? '0.25 0.33 0.3' : lightColor} RG`);
+  page.write(`q ${dark ? '0.28 0.28 0.27' : lightColor} RG`);
   page.write(dots ? `2 w [0 ${GRID_STEP}] 0 d` : '0.7 w');
   const line = (xa, ya, xb, yb) =>
     page.write(`${short(xa)} ${short(ya)} m ${short(xb)} ${short(yb)} l S`);

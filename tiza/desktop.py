@@ -36,6 +36,7 @@ CLOSE_TIMEOUT = 6000  # ms the page has to save before the user is asked
 
 class Page(QWebEnginePage):
     saved = pyqtSignal()
+    restart = pyqtSignal()
 
     def __init__(self, profile: QWebEngineProfile, origin: QUrl, parent):
         super().__init__(profile, parent)
@@ -49,6 +50,9 @@ class Page(QWebEnginePage):
             if url.path() == "/close":  # how the page says that everything is saved
                 self.saved.emit()
                 return False
+            if url.path() == "/restart":  # and that an update is ready
+                self.restart.emit()
+                return False
             return True
         if is_main_frame and url.scheme() in ("http", "https"):
             QDesktopServices.openUrl(url)
@@ -59,6 +63,7 @@ class Window(QMainWindow):
     def __init__(self, url: str):
         super().__init__()
         self.closing = False  # the page has confirmed that everything is saved
+        self.restarting = False
         self.was_maximized = False
         self.preferences = QSettings("tiza", "window")
         self.setWindowTitle("Tiza")
@@ -74,7 +79,7 @@ class Window(QMainWindow):
         self.view.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
         self.page = Page(profile, QUrl(url), self.view)
         dark = self.palette().window().color().lightness() < 128
-        self.page.setBackgroundColor(QColor("#24322d" if dark else "#eef2f1"))
+        self.page.setBackgroundColor(QColor("#272624" if dark else "#eef2f1"))
         attributes = QWebEngineSettings.WebAttribute
         for attribute in (
             attributes.JavascriptCanAccessClipboard,
@@ -85,6 +90,7 @@ class Window(QMainWindow):
         self.page.titleChanged.connect(self.setWindowTitle)
         self.page.fullScreenRequested.connect(self.toggle_full_screen)
         self.page.saved.connect(self.finish, Qt.ConnectionType.QueuedConnection)
+        self.page.restart.connect(self.restart, Qt.ConnectionType.QueuedConnection)
         self.page.renderProcessTerminated.connect(self.recover)
         self.view.setPage(self.page)
         self.setCentralWidget(self.view)
@@ -150,6 +156,10 @@ class Window(QMainWindow):
         self.closing = True
         self.close()
 
+    def restart(self) -> None:
+        self.restarting = True
+        self.finish()
+
     def ask_to_quit(self) -> None:
         if self.closing or not self.isVisible():
             return
@@ -168,8 +178,11 @@ class Window(QMainWindow):
         self.activateWindow()
 
 
-def run(start_server) -> int:
-    """Open the window. ``start_server()`` returns ``(server, url)``."""
+def run(start_server) -> tuple[int, bool]:
+    """Open the window. ``start_server()`` returns ``(server, url)``.
+
+    Returns the exit status and whether the app has to be started again.
+    """
     # Started from a terminal, Qt complains that it cannot register with the desktop portal.
     QLoggingCategory.setFilterRules("qt.qpa.services.warning=false")
     app = QApplication(sys.argv[:1])
@@ -182,7 +195,7 @@ def run(start_server) -> int:
     other = QLocalSocket()
     other.connectToServer(key)
     if other.waitForConnected(500):
-        return 0
+        return 0, False
     QLocalServer.removeServer(key)  # left over from a crash
     listener = QLocalServer()
     listener.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
@@ -199,6 +212,7 @@ def run(start_server) -> int:
     listener.newConnection.connect(opened_again)
     window.show()
     status = app.exec()
+    listener.close()
     server.shutdown()
     server.server_close()
-    return status
+    return status, window.restarting

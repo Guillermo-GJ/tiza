@@ -4,12 +4,16 @@ from __future__ import annotations
 
 import argparse
 import errno
+import hashlib
+import os
+import shutil
 import sys
 from pathlib import Path
 
 from . import __version__
 from .legacy import migrate
 from .server import WEB_ROOT, create_server
+from .updates import Updater
 
 DEFAULT_PORT = 8737
 PORT_ATTEMPTS = 10
@@ -32,6 +36,23 @@ Terminal=false
 """
 
 
+def install_icon() -> Path:
+    """Copy the icon under a name that depends on its content.
+
+    GNOME keeps icons in memory by path: a new icon in the same file is not seen until the next
+    login.
+    """
+    source = WEB_ROOT / "icon.svg"
+    folder = Path.home() / ".local/share/tiza"
+    folder.mkdir(parents=True, exist_ok=True)
+    icon = folder / f"icon-{hashlib.sha256(source.read_bytes()).hexdigest()[:8]}.svg"
+    shutil.copyfile(source, icon)
+    for old in folder.glob("icon-*.svg"):
+        if old != icon:
+            old.unlink()
+    return icon
+
+
 def install() -> int:
     """Add the app to the applications menu (Linux)."""
     if not sys.platform.startswith("linux"):
@@ -44,16 +65,16 @@ def install() -> int:
         old.unlink()
     entry = applications / "tiza.desktop"
     project = Path(__file__).resolve().parent.parent
-    text = DESKTOP_ENTRY.format(python=sys.executable, project=project, icon=WEB_ROOT / "icon.svg")
+    text = DESKTOP_ENTRY.format(python=sys.executable, project=project, icon=install_icon())
     entry.write_text(text, "utf-8")
     print(f"Added to the applications menu: {entry}")
     return 0
 
 
-def start_server(root: Path, port: int, attempts: int):
+def start_server(root: Path, port: int, attempts: int, updater: Updater | None):
     for candidate in range(port, port + attempts):
         try:
-            server = create_server(root, candidate)
+            server = create_server(root, candidate, updater)
         except OSError as e:
             if e.errno != errno.EADDRINUSE:
                 raise
@@ -83,10 +104,10 @@ def main(argv=None) -> int:
 
     root = args.data.expanduser()
 
-    def start(attempts: int = PORT_ATTEMPTS):
+    def start(attempts: int = PORT_ATTEMPTS, updater: Updater | None = None):
         if root == DEFAULT_ROOT and (count := migrate(LEGACY_ROOT, root)):
             print(f"Imported {count} boards from {LEGACY_ROOT}, which was left untouched.")
-        return start_server(root, args.port, attempts)
+        return start_server(root, args.port, attempts, updater)
 
     if args.server_only:
         server, url = start(attempts=1)
@@ -108,7 +129,10 @@ def main(argv=None) -> int:
             file=sys.stderr,
         )
         return 1
-    return run(start)
+    status, restart = run(lambda: start(updater=Updater()))
+    if restart:
+        os.execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])
+    return status
 
 
 if __name__ == "__main__":

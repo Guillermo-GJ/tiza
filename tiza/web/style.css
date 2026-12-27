@@ -1,5 +1,5 @@
 /*
- * Light theme: paper and ink. Dark theme: a classroom blackboard and chalk.
+ * Light theme: paper and ink. Dark theme: soft, warm grays.
  * Motion: springs for what the user touches, short fades for the rest. Only transform and
  * opacity are animated, so nothing slows the board down.
  */
@@ -24,17 +24,17 @@
 }
 
 [data-theme='dark'] {
-  --board: #2b3c36;
-  --background: #24322d;
-  --panel: #374b43;
-  --border: #4f675d;
-  --text: #f1f5f2;
-  --muted: #b5c5be;
+  --board: #31302e;
+  --background: #272624;
+  --panel: #3f3d3a;
+  --border: #585550;
+  --text: #f5f4ef;
+  --muted: #bfbdb4;
   --accent: #ffd15c;
   --on-accent: #1d1a0e;
-  --hover: #48604f;
+  --hover: #4f4c48;
   --danger: #ffaca2;
-  --pen-body: #5a736a;
+  --pen-body: #6c6862;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.25), 0 8px 24px rgb(0 0 0 / 0.22);
   color-scheme: dark;
 }
@@ -892,6 +892,21 @@ h1 img {
   font-weight: 600;
 }
 
+.update {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  animation: pop-in 0.3s var(--ease);
+}
+
+.busy svg {
+  animation: turn 0.9s linear infinite;
+}
+
 .search {
   display: flex;
   align-items: center;
@@ -1132,6 +1147,12 @@ h1 img {
 }
 
 /* ------------------------------------------------------------------ motion */
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
 @keyframes pop-in {
   from {
     opacity: 0;
