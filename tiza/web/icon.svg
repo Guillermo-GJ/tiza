@@ -1,13 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
   <!-- A piece of chalk writing its own initial. The "t" is also a plus sign. -->
-  <rect x="8" y="8" width="112" height="112" rx="27" fill="#17b588"/>
+  <rect x="8" y="8" width="112" height="112" rx="27" fill="#ff6a4d"/>
   <g transform="translate(10.4 6.9) scale(0.88)">
-    <path d="M32 58L90 50" fill="none" stroke="#fff" stroke-width="18" stroke-linecap="round"/>
+    <path d="M32 58L90 50" fill="none" stroke="#fff6e8" stroke-width="18" stroke-linecap="round"/>
     <g transform="rotate(9 64 64)">
-      <path d="M54 72V79A21 21 0 0 0 93 90" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round"/>
-      <path d="M43 25V75a11 6 0 0 0 22 0V25z" fill="#ffd15c"/>
-      <path d="M58 25V80.6A11 6 0 0 0 65 75V25z" fill="#f7b52c"/>
-      <ellipse cx="54" cy="25" rx="11" ry="6" fill="#fff1c4"/>
+      <path d="M54 72V79A21 21 0 0 0 93 90" fill="none" stroke="#fff6e8" stroke-width="22" stroke-linecap="round"/>
+      <rect x="38.5" y="12" width="31" height="67" rx="10" fill="#ff6a4d"/>
+      <rect x="43" y="16.5" width="22" height="58" rx="6" fill="#ffd15c"/>
     </g>
   </g>
 </svg>
