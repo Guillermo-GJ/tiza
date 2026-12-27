@@ -1,0 +1,103 @@
+import { expect, test } from './helpers.mjs';
+
+const card = (page, name) => page.locator('.card', { hasText: name });
+const folder = (page, name) => page.locator('.folder', { hasText: name });
+
+async function createFolder(page, name) {
+  await page.getByRole('button', { name: 'New folder', exact: true }).click();
+  await page.getByLabel('Folder name').fill(name);
+  await page.keyboard.press('Enter');
+  await expect(folder(page, name)).toBeVisible();
+}
+
+test('creates a board, names it and finds it again', async ({ board, page }) => {
+  void board;
+  await page.goto('/');
+  await page.getByRole('button', { name: 'New board' }).first().click();
+  await expect(page.locator('.editor')).toBeVisible();
+  await page.mouse.move(300, 300);
+  await page.mouse.down();
+  await page.mouse.move(600, 400, { steps: 5 });
+  await page.mouse.up();
+  await page.getByLabel('Board name').fill('Ecuación de 2º grado');
+  await page.getByRole('button', { name: 'Back to my boards' }).click();
+  await expect(card(page, 'Ecuación').locator('img')).toBeVisible();
+  await page.getByLabel('Search boards').fill('ecuacion'); // without the accent
+  await expect(page.locator('.card')).toHaveCount(1);
+});
+
+test('organizes boards in folders', async ({ board, page }) => {
+  await board.open();
+  await page.request.patch(`/api/boards/${board.id}`, { data: { name: 'Vectors' } });
+  await page.goto('/');
+  await createFolder(page, 'Algebra');
+  await expect(page.getByRole('heading', { name: 'Algebra' })).toBeVisible();
+  await expect(page.locator('.card')).toHaveCount(0);
+
+  // Drag a board onto the folder.
+  await folder(page, 'All').click();
+  await card(page, 'Vectors').dragTo(folder(page, 'Algebra'));
+  await folder(page, 'Algebra').click();
+  await expect(card(page, 'Vectors')).toBeVisible();
+
+  // Rename it: its boards come along.
+  await folder(page, 'Algebra').hover();
+  await page.getByRole('button', { name: 'Options for the folder Algebra' }).click();
+  await page.getByRole('button', { name: 'Rename folder' }).click();
+  await page.getByLabel('Folder name').fill('Linear algebra');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Linear algebra' })).toBeVisible();
+  await expect(card(page, 'Vectors')).toBeVisible();
+
+  // Move it to a new folder from its menu.
+  await page.getByRole('button', { name: 'Options for Vectors' }).click();
+  await page.getByRole('button', { name: 'Move to a folder' }).click();
+  await page.locator('.menu').getByRole('button', { name: 'New folder' }).click();
+  await page.getByLabel('Folder name').fill('Physics');
+  await page.keyboard.press('Enter');
+  await folder(page, 'Physics').click();
+  await expect(card(page, 'Vectors')).toBeVisible();
+
+  // Deleting a folder keeps its boards.
+  await folder(page, 'Physics').hover();
+  await page.getByRole('button', { name: 'Options for the folder Physics' }).click();
+  await page.getByRole('button', { name: 'Delete folder' }).click();
+  await expect(folder(page, 'Physics')).toHaveCount(0);
+  await expect(card(page, 'Vectors')).toBeVisible();
+});
+
+test('deletes a board and gets it back', async ({ board, page }) => {
+  await board.open();
+  await page.request.patch(`/api/boards/${board.id}`, { data: { name: 'To delete' } });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Options for To delete' }).click();
+  await page.locator('.menu').getByRole('button', { name: 'Delete' }).click();
+  await expect(card(page, 'To delete')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(card(page, 'To delete')).toBeVisible();
+});
+
+test('changes the language and the theme, and remembers them', async ({ board, page }) => {
+  void board;
+  await page.goto('/');
+  const saved = page.waitForResponse(
+    (r) => r.url().endsWith('/api/settings') && r.request().method() === 'PUT',
+  );
+  await page.getByRole('button', { name: 'Cambiar a español' }).click();
+  await expect(page.getByRole('button', { name: 'Nueva pizarra' }).first()).toBeVisible();
+  const theme = await page.locator('html').getAttribute('data-theme');
+  await page.getByRole('button', { name: 'Tema claro u oscuro' }).click();
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme', theme);
+  await saved;
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Nueva pizarra' }).first()).toBeVisible();
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme', theme);
+  await page.request.put('/api/settings', { data: { language: 'en' } });
+});
+
+test('goes back with the browser button', async ({ board, page }) => {
+  await page.goto('/');
+  await board.open();
+  await page.goBack();
+  await expect(page.locator('.library')).toBeVisible();
+});
