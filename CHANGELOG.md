@@ -7,7 +7,7 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- The icon looked bigger than those of other apps in the dock.
+- The icon looked bigger than those of other apps in the dock, and too small inside the app.
 
 ## [0.3.0] - 2026-12-27
 
