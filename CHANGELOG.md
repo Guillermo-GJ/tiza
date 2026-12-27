@@ -3,6 +3,12 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 follows [Semantic Versioning](https://semver.org/).
 
+## [0.2.1] - 2026-12-27
+
+### Added
+
+- License: GNU General Public License v3.0.
+
 ## [0.2.0] - 2026-12-27
 
 ### Added
@@ -30,5 +36,6 @@ follows [Semantic Versioning](https://semver.org/).
 
 First version: pens, erasers, pictures, text, shapes, themes, export and autosave.
 
+[0.2.1]: https://github.com/Guillermo-GJ/tiza/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/Guillermo-GJ/tiza/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Guillermo-GJ/tiza/releases/tag/v0.1.0
