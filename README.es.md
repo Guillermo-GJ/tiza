@@ -68,3 +68,8 @@ pone y quita la goma y el otro deshace. Pulsa `?` dentro de una pizarra para ver
 El [README en inglés](README.md) explica cómo está hecha, cómo consigue ser rápida y cómo colaborar.
 Los cambios de cada versión están en el [changelog](CHANGELOG.md) y los planes en el
 [roadmap](docs/ROADMAP.md).
+
+## Licencia
+
+Copyright © 2026 Guillermo-GJ. Publicado con la [Licencia Pública General de GNU v3.0](LICENSE): puedes
+usarlo, cambiarlo y compartirlo, siempre que lo que distribuyas siga con la misma licencia.
