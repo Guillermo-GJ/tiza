@@ -4,6 +4,7 @@ import { DEFAULT_PENS } from './editor/pens.js';
 import { reasonOf, setLanguage, systemLanguage, t } from './i18n.js';
 import { openLibrary } from './library.js';
 import { toast, transition } from './ui.js';
+import { announceUpdate } from './updates.js';
 
 const root = document.getElementById('app');
 const html = document.documentElement;
@@ -91,4 +92,4 @@ Object.assign(settings, await api.settings().catch(() => ({})));
 if (!settings.pens?.length) settings.pens = DEFAULT_PENS;
 if (settings.theme) html.dataset.theme = settings.theme;
 setLanguage(settings.language || systemLanguage());
-navigate(location.hash.slice(1) || null, { replace: true });
+navigate(location.hash.slice(1) || null, { replace: true }).then(announceUpdate);

@@ -83,6 +83,9 @@ export const ICONS = {
   trash: icon(
     '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10.5 10.5v5.5m3-5.5v5.5"/>',
   ),
+  update: icon(
+    '<path d="M19.5 5v4.5H15M4.5 19v-4.5H9M18.9 9.5A7.5 7.5 0 0 0 5.6 8M5.1 14.5A7.5 7.5 0 0 0 18.4 16"/>',
+  ),
   check: icon('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
   more: icon('<path d="M12 5.5v.1m0 6.4v.1m0 6.4v.1" stroke-width="3"/>'),
   search: icon('<circle cx="11" cy="11" r="6"/><path d="m15.5 15.5 5 5"/>'),

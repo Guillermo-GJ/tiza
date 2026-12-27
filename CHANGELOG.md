@@ -5,14 +5,18 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- A button to look for updates. When there is a new version it installs it and restarts Tiza.
+
 ### Changed
 
 - New icon: a piece of chalk writing its own initial, which is also a plus sign.
 
 ### Fixed
 
-- The applications menu and the dock kept showing the old icon after an update. Running
-  `python3 -m tiza --install` again now refreshes it.
+- The applications menu and the dock kept showing the old icon after an update. It is
+  now refreshed when updating and with `python3 -m tiza --install`.
 
 ## [0.2.1] - 2026-12-27
 

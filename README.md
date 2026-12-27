@@ -56,7 +56,8 @@ Or open it from the terminal:
 python3 -m tiza
 ```
 
-To update it, run `git pull` and add it to the menu again.
+To update it, press **Update** at the top of the library, which shows up when there is a new version. Tiza
+looks for it on GitHub when it is opened; it makes no other connections.
 
 Boards are saved in `~/Tiza`. Copying that folder is all it takes to make a backup.
 

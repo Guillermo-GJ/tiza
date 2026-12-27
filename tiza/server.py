@@ -14,6 +14,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from .storage import BoardStore, Conflict, Invalid, NotFound, image_type
+from .updates import LocalChanges, Offline, Updater
 
 WEB_ROOT = Path(__file__).resolve().parent / "web"
 CONTENT_TYPES = {
@@ -37,6 +38,7 @@ class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     server_version = "Tiza"
     store: BoardStore
+    updater: Updater | None  # only the desktop window can restart itself
 
     def log_message(self, *args):
         pass
@@ -107,6 +109,10 @@ class Handler(BaseHTTPRequestHandler):
             self._error(409, "conflict")
         except Invalid as e:
             self._error(400, f"invalid {e}")
+        except LocalChanges:
+            self._error(409, "local changes")
+        except Offline:
+            self._error(502, "offline")
         except (BrokenPipeError, ConnectionResetError):
             pass
         except OSError as e:
@@ -192,6 +198,16 @@ class Handler(BaseHTTPRequestHandler):
         self.store.save_settings(self._json_body())
         self._json({"ok": True})
 
+    def _check_update(self):
+        nothing = {"supported": False, "available": False}
+        self._json(self.updater.check() if self.updater else nothing)
+
+    def _apply_update(self):
+        if not self.updater:
+            raise NotFound("update")
+        self.updater.apply()
+        self._json({"ok": True})
+
 
 _BOARD = r"/api/boards/([a-z0-9]+)"
 ROUTES = [
@@ -214,6 +230,8 @@ ROUTES = [
     ("GET", "/assets/([^/]+)", Handler._asset),
     ("GET", "/api/settings", Handler._settings),
     ("PUT", "/api/settings", Handler._save_settings),
+    ("GET", "/api/update", Handler._check_update),
+    ("POST", "/api/update", Handler._apply_update),
 ]
 
 
@@ -221,6 +239,6 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
 
 
-def create_server(root: str | Path, port: int) -> Server:
-    handler = type("BoundHandler", (Handler,), {"store": BoardStore(root)})
+def create_server(root: str | Path, port: int, updater: Updater | None = None) -> Server:
+    handler = type("BoundHandler", (Handler,), {"store": BoardStore(root), "updater": updater})
     return Server(("127.0.0.1", port), handler)

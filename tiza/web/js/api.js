@@ -57,6 +57,8 @@ export const api = {
   uploadAsset: async (blob) => (await request('POST', '/api/assets', blob)).id,
   settings: () => request('GET', '/api/settings'),
   saveSettings: (settings) => request('PUT', '/api/settings', settings),
+  checkUpdate: () => request('GET', '/api/update'),
+  applyUpdate: () => request('POST', '/api/update'),
 };
 
 export const assetUrl = (name) => `/assets/${name}`;
