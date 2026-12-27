@@ -18,7 +18,7 @@ import {
   worldToPicture,
 } from '../geometry.js';
 import { t } from '../i18n.js';
-import { drawItem } from '../render.js';
+import { PAPER_COLOR, drawItem } from '../render.js';
 import { closePopover, h, iconButton, popover } from '../ui.js';
 import { newId } from './ids.js';
 import { PALETTE } from './pens.js';
@@ -412,7 +412,7 @@ export class Selection {
 
   #drawHandle(ctx, [x, y], size = 9) {
     const side = size / this.#zoom;
-    ctx.fillStyle = this.editor.isDark ? '#2b3c36' : '#fff';
+    ctx.fillStyle = PAPER_COLOR[this.editor.isDark ? 'dark' : 'light'];
     ctx.lineWidth = 1.8 / this.#zoom;
     ctx.beginPath();
     ctx.roundRect(x - side / 2, y - side / 2, side, side, side / 4);

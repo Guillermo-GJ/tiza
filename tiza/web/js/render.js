@@ -3,7 +3,7 @@ import { assetUrl } from './api.js';
 import { inkColor } from './color.js';
 import { A4, tracePath } from './geometry.js';
 
-export const PAPER_COLOR = { light: '#ffffff', dark: '#2b3c36' };
+export const PAPER_COLOR = { light: '#ffffff', dark: '#31302e' };
 export const FONT = 'Ubuntu, system-ui, "Segoe UI", Roboto, sans-serif';
 export const LINE_HEIGHT = 1.3;
 export const GRID_STEP = 24;
@@ -131,7 +131,7 @@ export function drawBackground(ctx, background, zoom, box, dark) {
   while (step * zoom < 11) step *= 4;
   const x0 = Math.floor(box[0] / step) * step;
   const y0 = Math.floor(box[1] / step) * step;
-  const color = dark ? '205, 235, 222' : '40, 95, 150';
+  const color = dark ? '236, 233, 222' : '40, 95, 150';
   if (background === 'dots') {
     ctx.fillStyle = `rgba(${color}, ${dark ? 0.32 : 0.38})`;
     const radius = 1.1 / Math.min(1.5, Math.max(0.6, zoom));
