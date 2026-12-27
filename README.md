@@ -1,54 +1,120 @@
-# Pizarra
+<div align="center">
+  <img src="tiza/web/icon.svg" width="96" alt="">
+  <h1>Tiza</h1>
+  <p>A fast desktop whiteboard for notes, exercises and online lessons.</p>
 
-Pizarra sin límites con varios lápices, gomas de trazo entero y parcial, fotos que se recortan,
-giran y estiran, tema claro y oscuro, y exportación a PDF, PNG y SVG. Lo que tiene que hacer y lo
-que falta está en [REQUISITOS.md](REQUISITOS.md).
+[![CI](https://github.com/Guillermo-GJ/tiza/actions/workflows/ci.yml/badge.svg)](https://github.com/Guillermo-GJ/tiza/actions/workflows/ci.yml)
 
-Descárgala:
+**English** · [Español](README.es.md)
 
-```bash
-git clone https://github.com/Guillermo-GJ/tiza && cd tiza
-```
+</div>
 
-Instala lo que necesita:
+![A physics problem solved on a Tiza board](docs/images/board-light.png)
+
+*Tiza* is Spanish for *chalk*. It is made for writing maths by hand with a graphics tablet: paste a
+screenshot of a problem, solve it on top, and export it to PDF. It has no limits on how much you
+write, and it does not slow down when you do.
+
+## Features
+
+- **Pens:** up to nine pens and highlighters, each with its own color and width.
+- **Two erasers:** one removes whole strokes; the other, round or square, only what it touches.
+- **Pictures:** paste screenshots, then move, crop, rotate, stretch, mirror or lock them to write
+  on top.
+- **Boards without edges**, with grid, dots, lines or blank paper, organized in folders.
+- **Export** to PDF (on one page or as A4 sheets), PNG and SVG. Strokes stay as vectors.
+- **Light and dark themes.** Ink adapts: what is written in black looks white on the dark board.
+- **A dock you can move** anywhere, and a teaching mode that hides everything but the board.
+- **Autosave**, undo and redo, backups and a trash.
+- In **English and Spanish**.
+
+| Library | Dark theme |
+| --- | --- |
+| ![Boards organized in folders](docs/images/library.png) | ![The dark theme, with the dock on a side](docs/images/board-dark.png) |
+
+## Installation
+
+Tiza runs on Linux and needs Python 3.11 or later and Qt WebEngine. On Ubuntu 24.04 or later:
 
 ```bash
 sudo apt install python3-pyqt6.qtwebengine
 ```
 
-Añádela al menú de aplicaciones:
-
 ```bash
-python3 -m pizarra --instalar
+git clone https://github.com/Guillermo-GJ/tiza && cd tiza
 ```
 
-O ábrela desde la terminal:
+Add it to the applications menu:
 
 ```bash
-python3 -m pizarra
+python3 -m tiza --install
 ```
 
-Funciona con ratón y con cualquier tableta gráfica. Para la ISKN Repaper, deja en marcha
-[repaper-linux](https://github.com/Guillermo-GJ/repaper-linux) en modo tableta gráfica
-(`python3 -m repaper tablet --rotate 270`): un botón pone y quita la goma (F9) y el otro deshace
-(Ctrl+Z).
-
-Las pizarras se guardan solas en `~/Pizarras`. Para hacer una copia de seguridad basta con copiar
-esa carpeta. Pulsa `?` dentro de la pizarra para ver los atajos.
-
-## Cómo está hecha
-
-- `pizarra/escritorio.py`: la ventana (Qt).
-- `pizarra/servidor.py` y `pizarra/almacen.py`: guardan las pizarras en archivos.
-- `pizarra/web/js/editor.js`: el editor. La geometría está en `geometria.js`, el dibujo y la
-  exportación en `pintar.js` y `pdf.js`, y la pantalla de inicio en `biblioteca.js`.
-
-## Tests
+Or open it from the terminal:
 
 ```bash
-python3 -m unittest tests/test_pizarra.py
+python3 -m tiza
 ```
 
-```bash
-node --test tests/pizarra.test.mjs
+Boards are saved in `~/Tiza`. Copying that folder is all it takes to make a backup.
+
+It works with a mouse and with any graphics tablet. For the ISKN Repaper on Linux there is
+[repaper-linux](https://github.com/Guillermo-GJ/repaper-linux), whose tablet mode makes one of its
+buttons toggle the eraser and the other one undo. Press `?` inside a board to see every shortcut.
+
+## How it works
+
+The interface is plain JavaScript on two canvases, with no framework and no build step. A small
+Python server, inside the same process as the Qt window, stores the boards as files.
+
 ```
+tiza/
+├── desktop.py        Qt window
+├── server.py         local HTTP API, only reachable from this computer
+├── storage.py        boards as files: atomic writes, journal, backups
+├── legacy.py         imports boards from version 0.1
+└── web/js/
+    ├── geometry.js   erasers, lasso, crops and transformations (pure functions)
+    ├── render.js     drawing items on a canvas
+    ├── export.js     PNG, PDF and SVG
+    ├── pdf.js        minimal PDF writer
+    ├── library.js    home screen
+    └── editor/       the board: canvas, gestures, selection, dock, autosave…
+```
+
+### Keeping it fast
+
+The cost of each action depends on what changes, not on how much is written:
+
+- **Painting.** The painted board is kept as a snapshot and only the area that changes is redone.
+  Zooming shows the snapshot stretched at once, while the sharp version is painted in slices.
+- **Saving.** Only the differences are sent, and the server appends them to a journal that is folded
+  into the board later on.
+- **Undoing.** Items are immutable, so a step back is a reference to the previous list.
+
+With 20,000 strokes (900,000 points) on a machine without a graphics card, writing, erasing and
+moving around stay at 60 frames per second, and each save sends about 2 KB.
+
+### Not losing anything
+
+Files are written atomically, a power cut in the middle of a save loses at most that save, and
+earlier versions are kept as compressed backups. If the same board is open in two windows, neither
+overwrites the other. All of this is covered by the tests.
+
+## Development
+
+```bash
+npm ci
+```
+
+| Task | Command |
+| --- | --- |
+| Python tests | `python3 -m unittest` |
+| Geometry and PDF tests | `npm test` |
+| Browser tests | `npx playwright install chromium`, then `npm run test:e2e` |
+| Format | `ruff format .` and `npm run format` |
+
+The project follows [Git flow](https://nvie.com/posts/a-successful-git-branching-model/): work
+happens in `feature/…` and `fix/…` branches that are merged into `develop`, and each release is
+merged into `main` and tagged. Changes are listed in the [changelog](CHANGELOG.md) and plans in the
+[roadmap](docs/ROADMAP.md).
