@@ -114,10 +114,9 @@ npm ci
 | Browser tests | `npx playwright install chromium`, then `npm run test:e2e` |
 | Format | `ruff format .` and `npm run format` |
 
-The project follows [Git flow](https://nvie.com/posts/a-successful-git-branching-model/): work
-happens in `feature/…` and `fix/…` branches that are merged into `develop`, and each release is
-merged into `main` and tagged. Changes are listed in the [changelog](CHANGELOG.md) and plans in the
-[roadmap](docs/ROADMAP.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the conventions and the branches, the
+[changelog](CHANGELOG.md) for what changed in each version and the [roadmap](docs/ROADMAP.md) for what is
+next.
 
 ## License
 
