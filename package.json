@@ -1,0 +1,16 @@
+{
+  "name": "tiza",
+  "private": true,
+  "type": "module",
+  "description": "Development tools for the interface of Tiza. The app itself has no build step.",
+  "scripts": {
+    "format": "prettier --write .",
+    "lint": "prettier --check .",
+    "test": "node --test tests/geometry.test.mjs",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "prettier": "3.10.3"
+  }
+}

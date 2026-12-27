@@ -1,0 +1,1265 @@
+/*
+ * Light theme: paper and ink. Dark theme: a classroom blackboard and chalk.
+ * Motion: springs for what the user touches, short fades for the rest. Only transform and
+ * opacity are animated, so nothing slows the board down.
+ */
+:root {
+  --board: #fff;
+  --background: #eef2f1;
+  --panel: #fff;
+  --border: #d3dcd9;
+  --text: #18211e;
+  --muted: #5b6965;
+  --accent: #0c7a5f;
+  --on-accent: #fff;
+  --hover: #e0eeea;
+  --danger: #b3261e;
+  --pen-body: #dfe5e3;
+  --shadow: 0 1px 2px rgb(20 40 34 / 0.1), 0 6px 20px rgb(20 40 34 / 0.1);
+  --radius: 14px;
+  --spring: cubic-bezier(0.34, 1.4, 0.5, 1);
+  --spring-time: 0.32s;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --board: #2b3c36;
+  --background: #24322d;
+  --panel: #374b43;
+  --border: #4f675d;
+  --text: #f1f5f2;
+  --muted: #b5c5be;
+  --accent: #ffd15c;
+  --on-accent: #1d1a0e;
+  --hover: #48604f;
+  --danger: #ffaca2;
+  --pen-body: #5a736a;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.25), 0 8px 24px rgb(0 0 0 / 0.22);
+  color-scheme: dark;
+}
+
+/* A real spring, with its little overshoot, where the engine can draw it. */
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --spring: linear(
+      0,
+      0.009,
+      0.035 2.1%,
+      0.141,
+      0.281 6.7%,
+      0.723 12.9%,
+      0.938 16.7%,
+      1.017,
+      1.06,
+      1.077 24.3%,
+      1.076,
+      1.069 29.9%,
+      1.035 39.6%,
+      1.008 47%,
+      0.997 53.8%,
+      0.995 60%,
+      1
+    );
+    --spring-time: 0.55s;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font:
+    15px/1.45 Ubuntu,
+    system-ui,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  border-radius: 9px;
+  padding: 8px 12px;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    opacity 0.15s,
+    transform var(--spring-time) var(--spring);
+}
+
+button:hover {
+  background: var(--hover);
+}
+
+button:active {
+  transform: scale(0.94);
+  transition-duration: 0.15s, 0.15s, 0.15s, 0.08s;
+}
+
+button:disabled {
+  opacity: 0.35;
+  cursor: default;
+  background: none;
+  transform: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon-button {
+  width: 40px;
+  height: 40px;
+  padding: 8px;
+  flex: none;
+}
+
+.icon-button:active {
+  transform: scale(0.86);
+}
+
+.icon-button[aria-pressed='true'],
+.icon-button[aria-expanded='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.primary:hover {
+  background: var(--accent);
+  filter: brightness(1.07);
+}
+
+.danger {
+  color: var(--danger);
+}
+
+.note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* ------------------------------------------------------------------ editor */
+.editor {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--board);
+  user-select: none;
+  view-transition-name: board;
+}
+
+.editor canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.live {
+  touch-action: none;
+  outline: none;
+}
+
+.panel,
+.dock,
+.popover {
+  position: absolute;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.panel {
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  gap: 2px;
+}
+
+.top-left {
+  top: 12px;
+  left: 12px;
+  max-width: calc(100vw - 260px);
+}
+
+.top-right {
+  top: 12px;
+  right: 12px;
+}
+
+.zoom {
+  right: 12px;
+  bottom: 12px;
+}
+
+.zoom-value {
+  min-width: 56px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.board-name {
+  border: 0;
+  background: none;
+  width: 15em;
+  min-width: 5em;
+  padding: 8px;
+  font-weight: 600;
+  border-radius: 9px;
+  text-overflow: ellipsis;
+  transition: background-color 0.15s;
+}
+
+.board-name:hover {
+  background: var(--hover);
+}
+
+.status {
+  color: var(--muted);
+  font-size: 13px;
+  padding: 0 12px 0 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.status.error {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* ------------------------------------------------------------------ dock */
+.dock {
+  display: flex;
+  align-items: center;
+  height: 58px;
+  padding: 0 6px 0 0;
+  transition:
+    box-shadow 0.2s,
+    left var(--spring-time) var(--spring),
+    top var(--spring-time) var(--spring);
+}
+
+.dock.moving {
+  transition: box-shadow 0.2s;
+  box-shadow: 0 14px 40px rgb(0 0 0 / 0.28);
+}
+
+.grip {
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  color: var(--muted);
+  opacity: 0.6;
+  cursor: grab;
+  touch-action: none;
+  transition: opacity 0.15s;
+}
+
+.grip:hover {
+  opacity: 1;
+}
+
+.moving .grip {
+  cursor: grabbing;
+}
+
+.dock-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 7px;
+  height: 100%;
+}
+
+.grip + .dock-group {
+  padding-left: 0;
+}
+
+.dock-group + .dock-group {
+  border-left: 1px solid var(--border);
+}
+
+/* Pens stick out of their tray: more as the pointer gets closer, and most the one in use. */
+.pens {
+  align-items: flex-end;
+  gap: 1px;
+}
+
+.pens .icon-button {
+  align-self: center;
+}
+
+.pen {
+  --rest: 17px;
+  width: 34px;
+  height: 74px;
+  padding: 0 3px;
+  border-radius: 9px;
+  display: flex;
+  align-items: flex-end;
+  clip-path: inset(-30px 0 0 0);
+}
+
+.pen:hover {
+  background: none;
+}
+
+.pen:active {
+  transform: none;
+}
+
+.pen svg {
+  width: 28px;
+  height: 60px;
+  stroke: none;
+  transform: translateY(calc(var(--rest) - var(--lift, 0) * 9px));
+  transition: transform var(--spring-time) var(--spring);
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.22));
+}
+
+.pen[aria-pressed='true'] {
+  --rest: -4px;
+}
+
+.pen:active svg {
+  transform: translateY(4px);
+  transition-duration: 0.1s;
+}
+
+.pen.new svg {
+  animation: pen-in 0.6s var(--spring) both;
+}
+
+.pen .body {
+  fill: var(--pen-body);
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.pen .tip,
+.pen .band {
+  fill: var(--ink);
+  transition: fill 0.2s;
+}
+
+.vertical {
+  flex-direction: column;
+  width: 56px;
+  height: auto;
+  padding: 0 0 6px;
+}
+
+.vertical .grip {
+  width: auto;
+  height: 20px;
+}
+
+.vertical .grip svg {
+  transform: rotate(90deg);
+}
+
+.vertical .dock-group {
+  flex-direction: column;
+  height: auto;
+  padding: 5px 0;
+  width: 100%;
+}
+
+.vertical .grip + .dock-group {
+  padding-top: 0;
+}
+
+.vertical .dock-group + .dock-group {
+  border-left: 0;
+  border-top: 1px solid var(--border);
+}
+
+.vertical .icon-button {
+  width: 36px;
+  height: 36px;
+  padding: 6px;
+}
+
+/* The same pens lying down, pointing at the board. */
+.vertical .pen {
+  width: 74px;
+  height: 31px;
+  padding: 0;
+  align-self: flex-start;
+  align-items: center;
+  clip-path: inset(0 -30px 0 0);
+}
+
+.vertical .pen svg {
+  flex: none;
+  margin: 0 23px 0 9px;
+  transform: rotate(90deg) translateY(calc(var(--rest) - var(--lift, 0) * 9px));
+}
+
+.vertical[data-edge='right'] .pen {
+  align-self: flex-end;
+  justify-content: flex-end;
+  clip-path: inset(0 0 0 -30px);
+}
+
+.vertical[data-edge='right'] .pen svg {
+  margin: 0 9px 0 23px;
+  transform: rotate(-90deg) translateY(calc(var(--rest) - var(--lift, 0) * 9px));
+}
+
+/* ------------------------------------------------------------------ on the board */
+.selection-bar {
+  gap: 1px;
+  animation: pop-in var(--spring-time) var(--spring);
+}
+
+.selection-bar .icon-button {
+  width: 38px;
+  height: 38px;
+}
+
+.selection-bar svg {
+  width: 22px;
+  height: 22px;
+}
+
+.color-wheel {
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin: 1px;
+  border-radius: 50%;
+}
+
+.color-wheel,
+.swatch.other,
+.swatch.other:hover {
+  background: conic-gradient(#d62f2f, #f4c20d, #0f8a5f, #0e8fc4, #7b3fd1, #d62f2f);
+}
+
+.text-area {
+  position: absolute;
+  transform-origin: 0 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  resize: none;
+  overflow: hidden;
+  background: none;
+  white-space: pre;
+  outline: 1.5px dashed var(--accent);
+  outline-offset: 4px;
+  user-select: text;
+}
+
+/* Teaching mode: only the board. */
+.show-buttons {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.panel,
+.dock {
+  transition-property: box-shadow, left, top, opacity, translate, visibility;
+  transition-duration: 0.2s, var(--spring-time), var(--spring-time), 0.2s, 0.35s, 0.35s;
+}
+
+.dock.moving {
+  transition-property: box-shadow;
+}
+
+.teaching > .panel,
+.teaching > .dock {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.teaching > :is(.top-left, .top-right) {
+  translate: 0 -24px;
+}
+
+.teaching > :is(.dock, .zoom) {
+  translate: 0 24px;
+}
+
+.teaching > .show-buttons {
+  opacity: 0.35;
+  pointer-events: auto;
+}
+
+.teaching > .show-buttons:is(:hover, :focus-visible) {
+  opacity: 1;
+}
+
+/* ------------------------------------------------------------------ popovers and controls */
+.popover {
+  position: fixed;
+  z-index: 5;
+  padding: 14px;
+  width: 276px;
+  display: grid;
+  gap: 14px;
+  animation: pop-in var(--spring-time) var(--spring);
+}
+
+.popover.wide {
+  width: 348px;
+}
+
+.popover.leaving,
+.toast.leaving {
+  animation: fade-out 0.14s var(--ease) both;
+  pointer-events: none;
+}
+
+.menu {
+  width: auto;
+  min-width: 200px;
+  max-width: 300px;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 5px;
+  gap: 1px;
+}
+
+.menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+
+.menu svg {
+  width: 20px;
+  height: 20px;
+}
+
+.popover .text {
+  justify-self: start;
+  margin: -4px 0 -4px -12px;
+}
+
+.field-label {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+.segmented {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: 3px;
+  background: var(--background);
+  border-radius: 11px;
+}
+
+.segmented::before {
+  content: '';
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: calc((100% - 6px) / var(--count));
+  translate: calc(var(--index) * 100%) 0;
+  background: var(--accent);
+  border-radius: 8px;
+  transition: translate var(--spring-time) var(--spring);
+}
+
+.segmented.empty::before {
+  display: none;
+}
+
+.segmented button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: 6px 4px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.segmented button:hover {
+  background: none;
+}
+
+.segmented [aria-checked='true'] {
+  color: var(--on-accent);
+}
+
+.preview {
+  background: var(--board);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  overflow: hidden;
+}
+
+.preview svg {
+  width: 100%;
+  height: 44px;
+}
+
+.slider {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.slider .icon-button {
+  width: 32px;
+  height: 32px;
+  padding: 6px;
+  margin: -4px -4px -4px 0;
+}
+
+.slider .icon-button svg {
+  width: 20px;
+  height: 20px;
+}
+
+.slider .icon-button:active svg {
+  transform: rotate(-90deg);
+}
+
+.slider svg {
+  transition: transform var(--spring-time) var(--spring);
+}
+
+input[type='range'] {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.palette {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+  justify-items: center;
+}
+
+.swatch {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--color);
+  border: 1px solid rgb(128 128 128 / 0.4);
+  position: relative;
+  transition: transform var(--spring-time) var(--spring);
+}
+
+.swatch:hover {
+  background: var(--color);
+  transform: scale(1.14);
+}
+
+.swatch:active {
+  transform: scale(0.92);
+}
+
+.swatch[aria-pressed='true'] {
+  outline: 2.5px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.swatch.other {
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.swatch.other:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.swatch.other input {
+  position: absolute;
+  inset: -4px;
+  width: 44px;
+  height: 44px;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* ------------------------------------------------------------------ dialogs and toasts */
+dialog {
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--panel);
+  color: inherit;
+  padding: 22px;
+  width: min(460px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  box-shadow: var(--shadow);
+}
+
+dialog[open] {
+  animation: dialog-in 0.4s var(--spring);
+}
+
+dialog::backdrop {
+  background: rgb(10 20 17 / 0.4);
+  animation: fade-in 0.2s;
+}
+
+dialog h2 {
+  margin: 0 0 16px;
+  font-size: 19px;
+  line-height: 1.3;
+}
+
+dialog p {
+  margin: 0 0 8px;
+}
+
+dialog .field {
+  margin-bottom: 14px;
+}
+
+dialog input:not([type='checkbox']) {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--board);
+}
+
+.dialog-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.checkbox {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding: 5px 0;
+}
+
+.checkbox input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent);
+}
+
+dialog:has(.help) {
+  width: min(880px, calc(100vw - 32px));
+}
+
+.shortcuts {
+  margin: 0 0 14px;
+  columns: 2 340px;
+  column-gap: 36px;
+}
+
+.shortcuts div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 6px 0;
+  break-inside: avoid;
+  border-bottom: 1px solid var(--border);
+}
+
+.shortcuts dd {
+  display: flex;
+  gap: 5px;
+  margin: 0;
+  flex: none;
+}
+
+kbd {
+  font:
+    13px 'Ubuntu Mono',
+    ui-monospace,
+    monospace;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  padding: 1px 7px;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  top: 68px;
+  translate: -50% 0;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--text);
+  color: var(--background);
+  padding: 9px 16px;
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  max-width: calc(100vw - 32px);
+  animation: toast-in var(--spring-time) var(--spring);
+}
+
+.toast button {
+  padding: 3px 8px;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.toast button:hover {
+  background: rgb(128 128 128 / 0.3);
+}
+
+/* ------------------------------------------------------------------ library */
+.library {
+  min-height: 100vh;
+  display: grid;
+  grid-template: auto 1fr / 252px 1fr;
+}
+
+.library header {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 28px;
+}
+
+h1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 24px;
+  margin: 0;
+  margin-right: auto;
+}
+
+h1 img {
+  width: 34px;
+  height: 34px;
+}
+
+.language {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 0 10px;
+  width: min(280px, 40vw);
+}
+
+.search svg {
+  width: 19px;
+  height: 19px;
+  color: var(--muted);
+}
+
+.search input {
+  border: 0;
+  background: none;
+  outline: 0;
+  padding: 9px 0;
+  width: 100%;
+}
+
+.search:focus-within {
+  outline: 2px solid var(--accent);
+}
+
+.folders {
+  padding: 6px 12px 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.folder {
+  position: relative;
+  border-radius: 10px;
+}
+
+.folder > button:first-child,
+.new-folder {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+}
+
+.folders svg {
+  width: 21px;
+  height: 21px;
+  color: var(--muted);
+}
+
+.folder-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder [aria-current] {
+  background: var(--hover);
+  font-weight: 600;
+}
+
+.folder [aria-current] svg {
+  color: var(--accent);
+}
+
+.count {
+  color: var(--muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The options button takes the place of the count while pointing at the folder. */
+.folder .icon-button {
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  width: 33px;
+  height: 33px;
+  padding: 6px;
+  opacity: 0;
+}
+
+.folder:is(:hover, :focus-within) .icon-button,
+.folder .icon-button[aria-expanded='true'] {
+  opacity: 1;
+}
+
+.folder:has(.icon-button):is(:hover, :focus-within) .count {
+  opacity: 0;
+}
+
+.folder .icon-button svg {
+  color: inherit;
+}
+
+.new-folder {
+  color: var(--muted);
+}
+
+.folders .note {
+  padding: 10px 12px;
+}
+
+.receiving .folder {
+  outline: 1.5px dashed var(--border);
+  outline-offset: -1.5px;
+}
+
+.folder {
+  transition: transform var(--spring-time) var(--spring);
+}
+
+.folder.drop {
+  background: var(--hover);
+  outline: 2px solid var(--accent);
+  transform: scale(1.04);
+}
+
+.library main {
+  padding: 6px 28px 40px 16px;
+  min-width: 0;
+}
+
+.library h2 {
+  margin: 4px 0 16px;
+  font-size: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 22px 20px;
+}
+
+.card {
+  position: relative;
+  min-width: 0;
+  transition: opacity 0.2s;
+}
+
+.entering .card {
+  animation: rise 0.5s var(--ease) both;
+  animation-delay: calc(var(--index) * 28ms);
+}
+
+.card.dragging {
+  opacity: 0.4;
+}
+
+.open {
+  width: 100%;
+  padding: 0;
+  text-align: left;
+  display: grid;
+  gap: 1px;
+}
+
+.open:hover {
+  background: none;
+}
+
+.open:active {
+  transform: scale(0.98);
+}
+
+.sheet {
+  display: block;
+  aspect-ratio: 1.6;
+  background: var(--board);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  overflow: hidden;
+  margin-bottom: 8px;
+  transition:
+    transform var(--spring-time) var(--spring),
+    box-shadow 0.2s,
+    border-color 0.2s;
+}
+
+.open:hover .sheet {
+  transform: translateY(-4px);
+  border-color: var(--accent);
+  box-shadow: var(--shadow);
+}
+
+.sheet img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.title {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-right: 36px;
+}
+
+.details {
+  color: var(--muted);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card > .icon-button {
+  position: absolute;
+  right: -6px;
+  bottom: 2px;
+  width: 36px;
+  height: 36px;
+  padding: 7px;
+  color: var(--muted);
+}
+
+.empty {
+  grid-column: 1 / -1;
+  padding: 12vh 20px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.empty .primary {
+  margin-top: 6px;
+}
+
+/* ------------------------------------------------------------------ motion */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.95);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-18px) scale(0.94);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes pen-in {
+  from {
+    transform: translateY(70px);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+/* Writing can start before the animation is over. */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(*) {
+  animation-duration: 0.38s;
+  animation-timing-function: var(--ease);
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.22s;
+}
+
+/* A card and a board have different proportions: both fill the space without stretching. */
+::view-transition-old(board),
+::view-transition-new(board) {
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ------------------------------------------------------------------ small windows */
+@media (max-width: 1160px) {
+  .zoom {
+    bottom: 88px;
+  }
+
+  .status:not(.error) {
+    display: none;
+  }
+}
+
+@media (max-width: 820px) {
+  .dock:not(.vertical) {
+    max-width: calc(100vw - 24px);
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .board-name {
+    width: 7em;
+  }
+
+  .library {
+    grid-template: auto auto 1fr / 1fr;
+  }
+
+  .library header {
+    padding: 14px 16px;
+    flex-wrap: wrap;
+  }
+
+  .folders {
+    flex-direction: row;
+    overflow-x: auto;
+    padding: 4px 16px 10px;
+  }
+
+  .folders > * {
+    flex: none;
+    width: auto;
+  }
+
+  .folders .note {
+    display: none;
+  }
+
+  .library main {
+    padding: 6px 16px 40px;
+  }
+}

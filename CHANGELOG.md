@@ -1,0 +1,34 @@
+# Changelog
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
+follows [Semantic Versioning](https://semver.org/).
+
+## [0.2.0] - 2026-12-27
+
+### Added
+
+- Folders for boards: create, rename and delete them, and move boards by dragging them.
+- The partial eraser can be round or square.
+- The dock can be moved anywhere, and turns vertical against a side.
+- Buttons to go back to 100 % zoom and to show everything.
+- A button to reset the width of a pen.
+- Interface in English, besides Spanish.
+- Animations, which respect the system setting to reduce motion.
+
+### Changed
+
+- The app is now called Tiza. Boards from 0.1 are imported from `~/Pizarras` into `~/Tiza` the first
+  time it is opened; the old folder is not modified.
+- Lighter dark theme and a new, brighter icon.
+- The code is in English and split into modules.
+
+### Fixed
+
+- The shortcuts dialog showed `[object HTMLElement]` instead of the keys.
+
+## [0.1.0] - 2026-12-27
+
+First version: pens, erasers, pictures, text, shapes, themes, export and autosave.
+
+[0.2.0]: https://github.com/Guillermo-GJ/tiza/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/Guillermo-GJ/tiza/releases/tag/v0.1.0
