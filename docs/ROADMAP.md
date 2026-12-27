@@ -13,7 +13,6 @@ What is left to do in Tiza, and what each step needs.
       needs an installer or an `.exe`, a way to add it to the start menu, and checking that two
       copies cannot share a port.
 - [ ] **Share boards between Linux and Windows** on the same computer, until there is a server.
-- [ ] **Publish releases automatically** from the changelog.
 
 ## Before the server leaves this computer
 
