@@ -892,6 +892,21 @@ h1 img {
   font-weight: 600;
 }
 
+.update {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  animation: pop-in 0.3s var(--ease);
+}
+
+.busy svg {
+  animation: turn 0.9s linear infinite;
+}
+
 .search {
   display: flex;
   align-items: center;
@@ -1132,6 +1147,12 @@ h1 img {
 }
 
 /* ------------------------------------------------------------------ motion */
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
 @keyframes pop-in {
   from {
     opacity: 0;

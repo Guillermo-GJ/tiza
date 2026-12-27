@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import errno
 import hashlib
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -12,6 +13,7 @@ from pathlib import Path
 from . import __version__
 from .legacy import migrate
 from .server import WEB_ROOT, create_server
+from .updates import Updater
 
 DEFAULT_PORT = 8737
 PORT_ATTEMPTS = 10
@@ -69,10 +71,10 @@ def install() -> int:
     return 0
 
 
-def start_server(root: Path, port: int, attempts: int):
+def start_server(root: Path, port: int, attempts: int, updater: Updater | None):
     for candidate in range(port, port + attempts):
         try:
-            server = create_server(root, candidate)
+            server = create_server(root, candidate, updater)
         except OSError as e:
             if e.errno != errno.EADDRINUSE:
                 raise
@@ -102,10 +104,10 @@ def main(argv=None) -> int:
 
     root = args.data.expanduser()
 
-    def start(attempts: int = PORT_ATTEMPTS):
+    def start(attempts: int = PORT_ATTEMPTS, updater: Updater | None = None):
         if root == DEFAULT_ROOT and (count := migrate(LEGACY_ROOT, root)):
             print(f"Imported {count} boards from {LEGACY_ROOT}, which was left untouched.")
-        return start_server(root, args.port, attempts)
+        return start_server(root, args.port, attempts, updater)
 
     if args.server_only:
         server, url = start(attempts=1)
@@ -127,7 +129,10 @@ def main(argv=None) -> int:
             file=sys.stderr,
         )
         return 1
-    return run(start)
+    status, restart = run(lambda: start(updater=Updater()))
+    if restart:
+        os.execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])
+    return status
 
 
 if __name__ == "__main__":
