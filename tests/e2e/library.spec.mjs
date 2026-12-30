@@ -101,3 +101,24 @@ test('goes back with the browser button', async ({ board, page }) => {
   await page.goBack();
   await expect(page.locator('.library')).toBeVisible();
 });
+
+test('a board grows out of its card, and can be closed at any time', async ({ board, page }) => {
+  await board.open();
+  await page.request.patch(`/api/boards/${board.id}`, { data: { name: 'Growing' } });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  const open = card(page, 'Growing').locator('.open');
+  await open.click();
+  await expect(page.locator('.editor')).toBeVisible();
+  await expect(page.locator('.library')).toHaveCount(1); // still behind
+  await page.keyboard.press('t'); // it can already be used
+  await expect(board.button('Text')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.library')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Back to my boards' }).click();
+  await open.click();
+  await expect(page.locator('.editor')).toBeVisible();
+  await page.goBack(); // without waiting
+  await expect(page.locator('.editor')).toHaveCount(0);
+  await expect(page.locator('.library')).toHaveCount(1);
+});

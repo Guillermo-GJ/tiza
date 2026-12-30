@@ -1321,32 +1321,6 @@ h1 img {
   animation-duration: 0.22s;
 }
 
-/* A board that opens: see growFrom in ui.js. What is behind stays still, and the board appears on top
- * of its card, so that only two layers move. */
-[data-transition='grow']::view-transition-group(board) {
-  animation: none;
-  transform-origin: 0 0;
-}
-
-[data-transition='grow']::view-transition-old(root),
-[data-transition='grow']::view-transition-old(board) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-
-[data-transition='grow']::view-transition-old(board) {
-  overflow: hidden;
-}
-
-[data-transition='grow']::view-transition-new(root) {
-  display: none;
-}
-
-[data-transition='grow']::view-transition-new(board) {
-  animation: fade-in 0.16s var(--ease) both;
-  mix-blend-mode: normal;
-}
-
 /* A card and a board have different proportions: both fill the space without stretching. */
 ::view-transition-old(board),
 ::view-transition-new(board) {

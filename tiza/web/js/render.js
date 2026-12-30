@@ -81,6 +81,19 @@ export function pictureSource(item, dark) {
   return picture.adapted;
 }
 
+const PREPARATION = 200; // ms
+
+/** Have the pictures of a board ready to be drawn, unless they take too long. */
+export async function preparePictures(items, dark) {
+  const start = performance.now();
+  const timeout = new Promise((resolve) => setTimeout(resolve, PREPARATION));
+  await Promise.race([loadPictures(items), timeout]);
+  for (const item of items) {
+    if (performance.now() - start > PREPARATION) return;
+    if (item.type === 'image' && pictures.get(item.asset)?.loaded) pictureSource(item, dark);
+  }
+}
+
 export const loadPictures = (items) =>
   Promise.all(items.filter((i) => i.type === 'image').map((i) => getPicture(i.asset).ready));
 
