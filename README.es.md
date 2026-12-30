@@ -18,6 +18,8 @@ vuelva lenta.
 ## Qué hace
 
 - **Lápices:** hasta nueve lápices y subrayadores, cada uno con su color y su grosor.
+- **Mejor letra:** un modo opcional corrige el temblor de la mano mientras escribes y hace el trazo más
+  fino donde vas más rápido, como la tinta.
 - **Dos gomas:** una borra el trazo entero; la otra, redonda o cuadrada, solo por donde pasa.
 - **Fotos:** pega capturas y muévelas, recórtalas, gíralas, estíralas, refléjalas o bloquéalas para
   escribir encima.
@@ -26,6 +28,7 @@ vuelva lenta.
 - **Tema claro y oscuro.** La tinta se adapta: lo escrito en negro se ve blanco en el oscuro.
 - **Una barra que puedes mover** a donde quieras y un modo clase que deja solo la pizarra.
 - **Guardado automático**, deshacer y rehacer, copias de seguridad y papelera.
+- **Las tabletas ISKN Repaper** se encienden desde la app, y sus botones hacen lo que elijas.
 - En **español e inglés**.
 
 | Pizarras | Tema oscuro |

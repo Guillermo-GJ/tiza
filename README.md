@@ -18,6 +18,8 @@ write, and it does not slow down when you do.
 ## Features
 
 - **Pens:** up to nine pens and highlighters, each with its own color and width.
+- **Better handwriting:** an optional mode corrects the tremor of the hand while you write and makes
+  strokes thinner where you go faster, like ink.
 - **Two erasers:** one removes whole strokes; the other, round or square, only what it touches.
 - **Pictures:** paste screenshots, then move, crop, rotate, stretch, mirror or lock them to write
   on top.
@@ -26,6 +28,7 @@ write, and it does not slow down when you do.
 - **Light and dark themes.** Ink adapts: what is written in black looks white on the dark board.
 - **A dock you can move** anywhere, and a teaching mode that hides everything but the board.
 - **Autosave**, undo and redo, backups and a trash.
+- **ISKN Repaper tablets** are turned on from the app, and their buttons do what you choose.
 - In **English and Spanish**.
 
 | Library | Dark theme |

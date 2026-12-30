@@ -4,8 +4,6 @@ What is left to do in Tiza, and what each step needs.
 
 ## Pending
 
-- [ ] **Try it with the tablet:** the two buttons (eraser and undo) and how closely the ink follows
-      the pen.
 - [ ] **Keep the boards on a self-hosted server.** The app already talks to its storage over HTTP, so
       the same server can run there.
 - [ ] **Share a board with a link**, as a read-only web page. It depends on the previous one.
