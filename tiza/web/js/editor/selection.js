@@ -18,7 +18,7 @@ import {
   worldToPicture,
 } from '../geometry.js';
 import { t } from '../i18n.js';
-import { PAPER_COLOR, drawItem } from '../render.js';
+import { PAPER_COLOR, drawItem, pictureTone } from '../render.js';
 import { closePopover, h, iconButton, popover } from '../ui.js';
 import { newId } from './ids.js';
 import { PALETTE } from './pens.js';
@@ -447,12 +447,15 @@ export class Selection {
 
   #drawCrop(ctx) {
     const { image, crop } = this.crop;
-    const onLoad = () => this.editor.canvas.requestLivePaint();
+    const options = {
+      dark: this.editor.isDark,
+      onLoad: () => this.editor.canvas.requestLivePaint(),
+    };
     const cropped = applyCrop(image, crop);
     ctx.globalAlpha = 0.3;
-    drawItem(ctx, applyCrop(image, [0, 0, 1, 1]), { onLoad });
+    drawItem(ctx, applyCrop(image, [0, 0, 1, 1]), options);
     ctx.globalAlpha = 1;
-    drawItem(ctx, cropped, { onLoad });
+    drawItem(ctx, cropped, options);
     ctx.strokeStyle = this.#accent;
     ctx.lineWidth = 2 / this.#zoom;
     this.#outline(ctx, corners(cropped));
@@ -512,6 +515,21 @@ export class Selection {
     this.#replace((item) => (item.type === 'image' ? item : { ...item, color }));
   }
 
+  /** Whether every selected picture follows the theme. */
+  get #adapts() {
+    return this.items.every((item) => item.type !== 'image' || item.tone);
+  }
+
+  /** Make the selected pictures follow the theme, or keep their own colors. */
+  toggleAdapting() {
+    const adapt = !this.#adapts;
+    this.#replace((item) => {
+      if (item.type !== 'image' || Boolean(item.tone) === adapt) return item;
+      const { tone: _, ...original } = item;
+      return adapt ? { ...item, tone: pictureTone(item.asset, { force: true }) } : original;
+    });
+  }
+
   // ---------------------------------------------------------------- floating bar
   /** Show the bar next to the selection, with the actions that make sense for it. */
   placeBar() {
@@ -526,10 +544,12 @@ export class Selection {
     const kind = this.crop ? 'crop' : this.isLocked ? 'locked' : 'normal';
     const isImage = items.length === 1 && items[0].type === 'image';
     const hasInk = items.some((item) => item.type !== 'image');
-    const key = [kind, isImage, hasInk].join();
+    const hasImages = items.some((item) => item.type === 'image');
+    const adapts = hasImages && this.#adapts;
+    const key = [kind, isImage, hasInk, hasImages, adapts].join();
     if (key !== this.#barKey) {
       this.#barKey = key;
-      bar.replaceChildren(...this.#barButtons(kind, isImage, hasInk));
+      bar.replaceChildren(...this.#barButtons(kind, { isImage, hasInk, hasImages, adapts }));
     }
 
     const PADDING = 10;
@@ -549,7 +569,7 @@ export class Selection {
     bar.style.top = `${Math.max(64, top)}px`;
   }
 
-  #barButtons(kind, isImage, hasInk) {
+  #barButtons(kind, { isImage, hasInk, hasImages, adapts }) {
     if (kind === 'crop') {
       const showAll = () => {
         this.crop.crop = [0, 0, 1, 1];
@@ -573,6 +593,10 @@ export class Selection {
     });
     return [
       isImage && iconButton('crop', t('selection.crop'), () => this.startCrop()),
+      hasImages &&
+        iconButton('adapt', t('selection.adapt'), () => this.toggleAdapting(), {
+          'aria-pressed': String(adapts),
+        }),
       hasInk && colorButton,
       iconButton('rotate', t('selection.rotate'), () => this.rotateRight()),
       iconButton('flip', t('selection.flip'), () => this.flip()),

@@ -25,7 +25,8 @@ vuelva lenta.
   escribir encima.
 - **Pizarras sin bordes**, con papel de cuadros, puntos, rayas o liso, organizadas en carpetas.
 - **Exportar** a PDF (en una página o en hojas A4), PNG y SVG. Los trazos siguen siendo vectores.
-- **Tema claro y oscuro.** La tinta se adapta: lo escrito en negro se ve blanco en el oscuro.
+- **Tema claro y oscuro.** La tinta se adapta: lo escrito en negro se ve blanco en el oscuro, y las
+  capturas de documentos también.
 - **Una barra que puedes mover** a donde quieras y un modo clase que deja solo la pizarra.
 - **Guardado automático**, deshacer y rehacer, copias de seguridad y papelera.
 - **Las tabletas ISKN Repaper** se encienden desde la app, y sus botones hacen lo que elijas.

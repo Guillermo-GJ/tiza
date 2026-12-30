@@ -8,8 +8,9 @@
  *   widths?: number[], highlighter?: 1, straight?: 1}} Stroke points are [x, y, x, y, …] and widths,
  *   if it is not even, how wide it is at each point, in % of its width
  * @typedef {{id: string, type: 'image', asset: string, x: number, y: number, w: number, h: number,
- *   angle: number, crop: number[], flipX: number, flipY: number, locked?: 1}} Image (x, y) is the
- *   center and crop is [x, y, w, h] as fractions of the original picture
+ *   angle: number, crop: number[], flipX: number, flipY: number, tone?: 'light' | 'dark',
+ *   locked?: 1}} Image (x, y) is the center and crop is [x, y, w, h] as fractions of the original
+ *   picture. With a tone, which is the one of the original, its colors adapt to the theme
  * @typedef {{id: string, type: 'text', text: string, color: string, size: number, x: number,
  *   y: number, w: number, h: number, angle: number, locked?: 1}} Text
  * @typedef {Stroke | Image | Text} Item
