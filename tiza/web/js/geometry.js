@@ -22,6 +22,17 @@ export const A4 = { w: 794, h: 1123 }; // 210 × 297 mm at 96 dpi
 export const round = (value) => Math.round(value * 100) / 100;
 export const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
+/**
+ * A view on the way from one to another. The zoom changes at an even pace, and it all looks like
+ * zooming at one fixed point of the screen.
+ */
+export function viewBetween(from, to, progress) {
+  const zoom = from.zoom * (to.zoom / from.zoom) ** progress;
+  const change = 1 / to.zoom - 1 / from.zoom;
+  const moved = Math.abs(change) < 1e-6 ? progress : (1 / zoom - 1 / from.zoom) / change;
+  return { x: from.x + (to.x - from.x) * moved, y: from.y + (to.y - from.y) * moved, zoom };
+}
+
 // ------------------------------------------------------------------ boxes
 const boxes = new WeakMap();
 

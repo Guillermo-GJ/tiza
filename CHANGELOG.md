@@ -9,6 +9,7 @@ follows [Semantic Versioning](https://semver.org/).
 
 - Screenshots of documents adapt to the theme: on the dark board they are shown with a dark background and
   light text, and in the exports too. It can be changed for each picture.
+- Going to 100 % and showing everything move the board smoothly instead of jumping.
 
 ### Fixed
 
