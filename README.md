@@ -118,7 +118,7 @@ npm ci
 | Task | Command |
 | --- | --- |
 | Python tests | `python3 -m unittest` |
-| Geometry and PDF tests | `npm test` |
+| Unit tests of the interface | `npm test` |
 | Browser tests | `npx playwright install chromium`, then `npm run test:e2e` |
 | Format | `ruff format .` and `npm run format` |
 
