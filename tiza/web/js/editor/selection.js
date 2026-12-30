@@ -213,7 +213,7 @@ export class Selection {
         ctx.beginPath();
         for (let i = 0; i < polygon.length; i += 2) ctx.lineTo(polygon[i], polygon[i + 1]);
         ctx.closePath();
-        ctx.fillStyle = isDark ? 'rgba(255, 209, 92, .1)' : 'rgba(12, 122, 95, .08)';
+        ctx.fillStyle = isDark ? 'rgba(255, 209, 92, .1)' : 'rgba(204, 67, 40, .08)';
         ctx.fill();
         ctx.strokeStyle = this.#accent;
         ctx.lineWidth = 1.5 / this.#zoom;
@@ -435,7 +435,7 @@ export class Selection {
 
   // ---------------------------------------------------------------- drawing
   get #accent() {
-    return this.editor.isDark ? '#ffd15c' : '#0c7a5f';
+    return this.editor.isDark ? '#ffd15c' : '#cc4328';
   }
 
   draw(ctx) {

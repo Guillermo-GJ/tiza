@@ -12,6 +12,10 @@ follows [Semantic Versioning](https://semver.org/).
 - More animations: boards fly to the folder or the trash where they go and the others make room, the mark
   of the current folder slides, dialogs fade out, and what is rotated turns instead of jumping.
 
+### Changed
+
+- The buttons of the light theme are coral, like the icon, instead of green.
+
 ### Fixed
 
 - The background turned green behind the dialogs, and the grays of the light theme were greenish too.
