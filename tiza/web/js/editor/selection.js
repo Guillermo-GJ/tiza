@@ -25,6 +25,8 @@ import { newId } from './ids.js';
 import { PALETTE } from './pens.js';
 
 const HANDLE_REACH = 13; // px
+const TURN = 260; // ms
+const MAX_TURNING = 300; // items; with more, they turn at once
 const BAR_REACH = 80; // px
 const MIN_CROP = 0.02;
 const WHOLE = [0, 0, 1, 1]; // the crop that leaves everything
@@ -50,6 +52,7 @@ export class Selection {
   #ids = new Set();
   #cache = {};
   #barKey = '';
+  #turn = null; // { x, y, angle, start }: the selection is on its way to where it already is
   #steady = null; // { ids, view, kind } for which the bar stays where it is
 
   constructor(editor) {
@@ -88,6 +91,7 @@ export class Selection {
   }
 
   set(items) {
+    this.#endTurn();
     this.#ids = new Set(items.map((item) => item.id));
     this.editor.canvas.requestLivePaint();
   }
@@ -182,6 +186,7 @@ export class Selection {
 
   // ---------------------------------------------------------------- gestures
   gestureAt(point, event) {
+    this.#endTurn();
     if (this.crop) return this.#cropGesture(point);
     const handle = this.#handleAt(point);
     if (handle?.isRotation) return this.#rotateGesture(point);
@@ -344,6 +349,7 @@ export class Selection {
 
   // ---------------------------------------------------------------- cropping
   startCrop() {
+    this.#endTurn();
     const [image] = this.items;
     this.crop = { image, crop: [...image.crop], start: performance.now() };
     this.editor.canvas.hide(new Set([image.id]));
@@ -433,7 +439,8 @@ export class Selection {
   }
 
   draw(ctx) {
-    if (this.crop) this.#drawCrop(ctx);
+    if (this.#turn) this.#drawTurn(ctx);
+    else if (this.crop) this.#drawCrop(ctx);
     else if (this.size) this.#drawFrame(ctx);
   }
 
@@ -575,7 +582,40 @@ export class Selection {
 
   rotateRight() {
     const { x, y } = this.#frame();
+    const left = this.#turnLeft();
     this.#replace((item) => rotate(item, x, y, Math.PI / 2));
+    if (reducedMotion() || this.size > MAX_TURNING) return;
+    this.#turn = { x, y, angle: left - Math.PI / 2, start: performance.now() };
+    this.editor.canvas.hide(this.#ids);
+  }
+
+  /** The angle that is still missing in the animation of a turn. */
+  #turnLeft() {
+    if (!this.#turn) return 0;
+    const progress = clamp((performance.now() - this.#turn.start) / TURN, 0, 1);
+    return this.#turn.angle * (1 - progress) ** 3;
+  }
+
+  #endTurn() {
+    if (!this.#turn) return;
+    this.#turn = null;
+    this.editor.canvas.hide(new Set());
+  }
+
+  #drawTurn(ctx) {
+    const { canvas, isDark } = this.editor;
+    const angle = this.#turnLeft();
+    if (!angle) this.#endTurn();
+    else canvas.requestLivePaint();
+    const { x, y } = this.#turn ?? { x: 0, y: 0 };
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.translate(-x, -y);
+    const options = { dark: isDark, zoom: this.#zoom, onLoad: () => canvas.requestLivePaint() };
+    for (const item of this.items) drawItem(ctx, item, options);
+    this.#drawFrame(ctx);
+    ctx.restore();
   }
 
   flip() {

@@ -9,6 +9,8 @@ follows [Semantic Versioning](https://semver.org/).
 
 - The trash can be emptied, and each of its boards deleted forever, along with the pictures that no other
   board uses.
+- More animations: boards fly to the folder or the trash where they go and the others make room, the mark
+  of the current folder slides, dialogs fade out, and what is rotated turns instead of jumping.
 
 ### Fixed
 

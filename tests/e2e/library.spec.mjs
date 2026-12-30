@@ -113,6 +113,32 @@ test('deletes boards of the trash forever, after asking', async ({ board, page }
   expect(await (await page.request.get('/api/trash')).json()).toEqual([]);
 });
 
+test('boards fly to where they go, and nothing is left behind', async ({ board, page }) => {
+  void board;
+  await page.request.delete('/api/trash');
+  for (const name of ['Alpha', 'Beta', 'Gamma']) {
+    await page.request.post('/api/boards', { data: { name } });
+  }
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  await expect(card(page, 'Gamma')).toBeVisible();
+  await page.waitForTimeout(700);
+  await page.getByRole('button', { name: 'Options for Beta' }).click();
+  await page.locator('.menu').getByRole('button', { name: 'Delete' }).click();
+  await expect(page.locator('.flying')).toHaveCount(1);
+  await expect(page.locator('.flying')).toHaveCount(0);
+  await expect(card(page, 'Beta')).toHaveCount(0);
+
+  await folder(page, 'Trash').click();
+  await expect(card(page, 'Beta')).toBeVisible();
+  await page.getByRole('button', { name: 'Empty the trash' }).click();
+  await page.locator('dialog').getByRole('button', { name: 'Empty the trash' }).click();
+  await expect(page.locator('dialog')).toHaveCount(0);
+  await expect(folder(page, 'Trash')).toHaveCount(0);
+  await expect(card(page, 'Alpha').first()).toBeVisible();
+  await expect(page.locator('.flying')).toHaveCount(0);
+});
+
 test('changes the language and the theme, and remembers them', async ({ board, page }) => {
   void board;
   await page.goto('/');

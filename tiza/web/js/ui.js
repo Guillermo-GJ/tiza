@@ -133,7 +133,8 @@ export function dialog(title, content, buttons) {
       ),
     );
     element.addEventListener('close', () => {
-      element.remove();
+      const exit = element.getAnimations({ subtree: true }).map((a) => a.finished);
+      Promise.allSettled(exit).then(() => element.remove());
       resolve(element.returnValue || null);
     });
     element.addEventListener('click', (e) => {

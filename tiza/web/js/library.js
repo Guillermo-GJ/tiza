@@ -3,6 +3,7 @@ import { api, loadLibrary, thumbnailUrl } from './api.js';
 import { forgetPictures } from './editor/clipboard.js';
 import { language, reasonOf, t } from './i18n.js';
 import { ICONS } from './icons.js';
+import { moveCards, placesOf, slideMark, vanish } from './library-motion.js';
 import { closePopover, dialog, field, h, iconButton, popover, toast } from './ui.js';
 import { tabletButton } from './tablet.js';
 import { updateButton } from './updates.js';
@@ -54,7 +55,9 @@ export function openLibrary(root, options) {
   let library = { boards: [], folders: [], trash: [] };
   let current = sessionStorage.getItem(FOLDER_KEY) || ALL;
   let query = '';
-  let animate = true; // cards only come in one by one the first time
+  let shownQuery = '';
+  let sidebarEntries = new Map(); // from each folder to its element
+  let shown = null; // the folder on screen, whose cards came in one by one
 
   document.title = 'Tiza';
   const grid = h('div', { class: 'cards' });
@@ -159,6 +162,7 @@ export function openLibrary(root, options) {
 
   // ------------------------------------------------------------------ rendering
   function render() {
+    const before = shown === current ? placesOf(grid) : new Map();
     const { boards, folders, trash } = library;
     const exists = current === TRASH ? trash.length > 0 : folders.includes(current);
     if (current !== ALL && !exists) current = ALL;
@@ -175,18 +179,34 @@ export function openLibrary(root, options) {
     );
     if (visible.length) {
       grid.replaceChildren(...visible.map((board, i) => card(board, i, inTrash)));
-      grid.classList.toggle('entering', animate);
-      animate = false;
-      return;
+      grid.classList.toggle('entering', shown !== current);
+    } else {
+      grid.replaceChildren(h('div', { class: 'empty' }, emptyMessage()));
     }
-    const message = query
-      ? h('p', {}, t('library.noMatches'))
-      : [h('p', {}, t('library.empty')), newBoardButton()];
-    grid.replaceChildren(h('div', { class: 'empty' }, message));
+    const isFiltering = shownQuery !== query;
+    if (shown === current && !isFiltering) moveCards(grid, before, placeInSidebar);
+    shown = current;
+    shownQuery = query;
+  }
+
+  function emptyMessage() {
+    if (query) return h('p', {}, t('library.noMatches'));
+    return [h('p', {}, t('library.empty')), newBoardButton()];
+  }
+
+  /** The icon in the sidebar of the folder where a board is now. */
+  function placeInSidebar(id) {
+    const board = library.boards.find((b) => b.id === id);
+    const isInTrash = library.trash.some((b) => b.id === id);
+    if (!board && !isInTrash) return null;
+    return sidebarEntries.get(isInTrash ? TRASH : board.folder)?.querySelector('svg');
   }
 
   function renderSidebar() {
     const { boards, folders, trash } = library;
+    const old = sidebarEntries;
+    const mark = sidebar.querySelector('[aria-current]')?.getBoundingClientRect();
+    sidebarEntries = new Map();
     sidebar.replaceChildren(
       sidebarEntry(ALL, 'boards', t('library.all'), boards.length),
       ...folders.map((folder) => {
@@ -202,6 +222,9 @@ export function openLibrary(root, options) {
       ...(trash.length ? [sidebarEntry(TRASH, 'trash', t('library.trash'), trash.length)] : []),
       ...(folders.length && boards.length ? [h('p', { class: 'note' }, t('folder.hint'))] : []),
     );
+    if (!old.size) return;
+    for (const [folder, entry] of sidebarEntries) entry.classList.toggle('new', !old.has(folder));
+    slideMark(sidebar.querySelector('[aria-current]'), mark);
   }
 
   function sidebarEntry(folder, icon, label, count) {
@@ -226,6 +249,7 @@ export function openLibrary(root, options) {
         ),
     );
     makeDropTarget(entry, folder);
+    sidebarEntries.set(folder, entry);
     return entry;
   }
 
@@ -265,6 +289,7 @@ export function openLibrary(root, options) {
       'article',
       {
         class: 'card',
+        'data-id': board.id,
         style: `--index: ${Math.min(index, 14)}`,
         draggable: inTrash ? null : 'true',
         ondragstart(e) {
@@ -443,6 +468,7 @@ export function openLibrary(root, options) {
     if (!(await confirmPurge(t('trash.empty'), text, t('trash.empty')))) return;
     await perform(async () => {
       forgetPictures((await api.emptyTrash()).pictures);
+      await vanish(grid);
       toast(t('trash.emptied'));
     });
   }
