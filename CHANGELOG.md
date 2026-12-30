@@ -10,7 +10,9 @@ follows [Semantic Versioning](https://semver.org/).
 - A button to turn a Repaper tablet on and off, with
   [repaper-linux](https://github.com/Guillermo-GJ/repaper-linux) next to the folder of Tiza. The action of
   each button of the tablet can be chosen there.
-- A mode that improves the handwriting while writing.
+- A mode that improves the handwriting while writing and makes the strokes thinner where the pen goes
+  faster, like ink.
+- Updating Tiza also updates repaper-linux.
 
 ### Fixed
 

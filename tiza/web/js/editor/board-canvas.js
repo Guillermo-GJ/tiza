@@ -17,7 +17,10 @@ const HOME = { x: -40, y: -80, zoom: 1 };
 const SLICE = 30000; // stroke points painted per frame
 const REPAINT_DELAY = 90; // ms without zooming before the sharp version starts
 
-const costOf = (item) => (item.type === 'stroke' ? item.points.length / 2 : 200);
+function costOf(item) {
+  if (item.type !== 'stroke') return 200;
+  return (item.points.length / 2) * (item.widths ? 3 : 1); // outlines take longer to prepare
+}
 
 export class BoardCanvas {
   #viewKey;

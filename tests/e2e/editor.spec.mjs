@@ -200,6 +200,9 @@ for (const format of ['PDF', 'PNG', 'SVG']) {
   test(`exports to ${format}`, async ({ board, page }) => {
     await board.open();
     await board.drag([300, 300], [600, 300]);
+    await page.keyboard.press('s'); // the next one has an uneven width
+    await board.drag([300, 340], [600, 340]);
+    await page.keyboard.press('s');
     await board.copyScreenshot();
     await page.keyboard.press('Control+v');
     await page.keyboard.press('Escape');
@@ -275,7 +278,9 @@ test('stays fast with 20,000 strokes', async ({ board, page }) => {
       y += (random() - 0.5) * 7;
       points.push(Math.round(x), Math.round(y));
     }
-    return { id: `s${i}`, type: 'stroke', color: '#1b1f24', width: 2.5, points };
+    const widths = Array.from({ length: 30 }, () => 60 + Math.round(random() * 40));
+    const stroke = { id: `s${i}`, type: 'stroke', color: '#1b1f24', width: 2.5, points };
+    return i % 2 ? stroke : { ...stroke, widths };
   });
   await board.open({ version: 1, background: 'grid', pages: '', items });
   const saving = page.waitForRequest((r) => r.method() === 'PUT' && /boards\/\w+$/.test(r.url()));
@@ -315,6 +320,8 @@ test('improves the handwriting while writing', async ({ board, page }) => {
   await write(120);
   const [plain, improved] = await board.items();
   expect(roughness(improved)).toBeLessThan(roughness(plain) / 2);
+  expect(plain.widths).toBeUndefined();
+  expect(improved.widths).toHaveLength(improved.points.length / 2);
   await page.keyboard.press('s');
   await expect(board.button('Improve my handwriting')).toHaveAttribute('aria-pressed', 'false');
 });

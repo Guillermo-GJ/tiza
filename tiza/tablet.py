@@ -17,7 +17,7 @@ from collections.abc import Sequence
 from importlib.util import find_spec
 from pathlib import Path
 
-from .updates import PROJECT
+from .updates import DRIVER
 
 VENDOR = "2c87"  # USB identifier of ISKN
 ROTATIONS = (0, 90, 180, 270)
@@ -47,7 +47,7 @@ class TabletError(Exception):
 class Tablet:
     def __init__(
         self,
-        folder: Path = PROJECT.parent / "repaper-linux",
+        folder: Path = DRIVER,
         usb: Path = Path("/sys/bus/usb/devices"),
     ):
         self.folder = folder

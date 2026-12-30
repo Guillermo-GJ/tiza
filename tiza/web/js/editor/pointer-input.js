@@ -70,7 +70,7 @@ export class PointerInput {
     }
     if (penEraser) return eraserGesture(editor, point, editor.settings.eraser);
     if (editor.isErasing) return eraserGesture(editor, point, editor.tool);
-    if (editor.tool === 'pen') return penGesture(editor, point);
+    if (editor.tool === 'pen') return penGesture(editor, point, e);
     if (editor.tool === 'shape') return shapeGesture(editor, point);
     if (editor.tool === 'text') return textGesture(editor);
     return editor.selection.gestureAt(point, e);
@@ -88,7 +88,7 @@ export class PointerInput {
       // The browser groups several points per frame; using them all gives smoother strokes.
       const points = e.getCoalescedEvents?.() || [];
       for (const point of points.length ? points : [e]) {
-        editor.gesture?.move(canvas.toBoard(point.clientX, point.clientY), e);
+        editor.gesture?.move(canvas.toBoard(point.clientX, point.clientY), e, point.timeStamp);
       }
       editor.gesture?.flush?.();
     } else if (editor.tool === 'select') {

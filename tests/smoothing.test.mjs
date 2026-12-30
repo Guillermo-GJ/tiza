@@ -73,3 +73,14 @@ test('the beginning of a stroke settles, so its cost does not depend on its leng
   points.slice(200).forEach((point) => smoother.add(...point));
   assert.deepEqual(smoother.points.slice(0, 200), before);
 });
+
+test('the stroke is thinner where the pen goes faster', () => {
+  const smoother = createSmoother(REACH);
+  const speeds = [...Array(40).fill(1), ...Array(40).fill(30), ...Array(40).fill(1)]; // px in 8 ms
+  let x = 0;
+  speeds.forEach((speed, i) => smoother.add((x += speed), 0, i * 8));
+  const { widths } = smoother;
+  assert.equal(widths.length, speeds.length);
+  assert.ok(widths[20] > 90 && widths[60] < 55 && widths[100] > 90, `${widths}`);
+  for (let i = 1; i < widths.length; i++) assert.ok(Math.abs(widths[i] - widths[i - 1]) < 12);
+});

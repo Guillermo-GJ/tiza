@@ -4,19 +4,31 @@
 // regression). That removes the tremor of the hand without shrinking letters nor falling behind
 // the pen: the line is corrected as soon as more of it is known, so only its last bit changes.
 // Fast strokes have their points further apart, so they are smoothed over a longer stretch.
+//
+// The width follows the speed, like ink does: thick when going slowly and thin when going fast.
 
 const MIN_NEIGHBORS = 3; // on each side, however far apart they are
 const CORNER = Math.cos((70 * Math.PI) / 180); // sharper turns are kept, like the tip of a "7"
 
+const SPEED_SPAN = 4; // points on each side that count for the speed…
+const WIDTH_SPAN = 3; // …and for the width, so that it changes gradually
+const NARROWEST = 35; // %
+
+const average = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
+
 /**
  * @param {number} reach how far the neighbors of a point are looked for, in the units of points
+ * @param {number} pixel size of a pixel of the screen, in the same units
  */
-export function createSmoother(reach) {
+export function createSmoother(reach, pixel = 1) {
   const span = reach / 2; // stretch on each side of a point to see whether it is a corner
   const xs = [];
   const ys = [];
   const lengths = []; // along the stroke, up to each point
   const sharpness = []; // cosine of the turn at each point, once enough of what follows is known
+  const times = []; // ms
+  const speedWidths = []; // width at each point according only to its speed
+  const widths = [];
   const smooth = []; // x, y, x, y…
   let settled = 0; // points that will not change any more
 
@@ -111,18 +123,40 @@ export function createSmoother(reach) {
     ];
   }
 
+  /** Width, in %, for the speed around a point. */
+  function speedWidth(i) {
+    const from = Math.max(0, i - SPEED_SPAN);
+    const to = Math.min(xs.length - 1, i + SPEED_SPAN);
+    const distance = (lengths[to] - lengths[from]) / pixel;
+    const speed = distance / Math.max(1, times[to] - times[from]); // px/ms
+    return Math.max(NARROWEST, 100 - (80 * speed) / (speed + 1));
+  }
+
+  function updateWidths() {
+    const n = xs.length;
+    for (let i = Math.max(0, n - 1 - SPEED_SPAN); i < n; i++) speedWidths[i] = speedWidth(i);
+    for (let i = Math.max(0, n - 1 - SPEED_SPAN - WIDTH_SPAN); i < n; i++) {
+      const around = speedWidths.slice(Math.max(0, i - WIDTH_SPAN), i + WIDTH_SPAN + 1);
+      widths[i] = Math.round(average(around));
+    }
+  }
+
   return {
     /** Add a point. Only the end of the stroke is computed again, however long it is. */
-    add(x, y) {
+    add(x, y, time = 0) {
       const n = xs.length;
       lengths.push(n ? lengths[n - 1] + Math.hypot(x - xs[n - 1], y - ys[n - 1]) : 0);
       xs.push(x);
       ys.push(y);
+      times.push(time);
+      updateWidths();
       for (let i = settled; i <= n; i++) sharpness[i] = turnAt(i);
       for (let i = settled; i <= n; i++) [smooth[2 * i], smooth[2 * i + 1]] = smoothPoint(i);
       while (isSettled(settled)) settled++;
     },
     /** Smoothed points, as x, y, x, y… */
     points: smooth,
+    /** How wide the stroke is at each point, in %. */
+    widths,
   };
 }
