@@ -550,6 +550,14 @@ svg {
   width: 348px;
 }
 
+.popover.tablet p {
+  margin: 0;
+}
+
+.working svg {
+  animation: fade-in 0.7s ease-in-out infinite alternate;
+}
+
 .popover.leaving,
 .toast.leaving {
   animation: fade-out 0.14s var(--ease) both;

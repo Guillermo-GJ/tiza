@@ -13,6 +13,7 @@ from pathlib import Path
 from . import __version__
 from .legacy import migrate
 from .server import WEB_ROOT, create_server
+from .tablet import Tablet
 from .updates import Updater
 
 DEFAULT_PORT = 8737
@@ -71,10 +72,10 @@ def install() -> int:
     return 0
 
 
-def start_server(root: Path, port: int, attempts: int, updater: Updater | None):
+def start_server(root: Path, port: int, attempts: int, **desktop):
     for candidate in range(port, port + attempts):
         try:
-            server = create_server(root, candidate, updater)
+            server = create_server(root, candidate, **desktop)
         except OSError as e:
             if e.errno != errno.EADDRINUSE:
                 raise
@@ -104,10 +105,10 @@ def main(argv=None) -> int:
 
     root = args.data.expanduser()
 
-    def start(attempts: int = PORT_ATTEMPTS, updater: Updater | None = None):
+    def start(attempts: int = PORT_ATTEMPTS, **desktop):
         if root == DEFAULT_ROOT and (count := migrate(LEGACY_ROOT, root)):
             print(f"Imported {count} boards from {LEGACY_ROOT}, which was left untouched.")
-        return start_server(root, args.port, attempts, updater)
+        return start_server(root, args.port, attempts, **desktop)
 
     if args.server_only:
         server, url = start(attempts=1)
@@ -129,7 +130,9 @@ def main(argv=None) -> int:
             file=sys.stderr,
         )
         return 1
-    status, restart = run(lambda: start(updater=Updater()))
+    tablet = Tablet()
+    status, restart = run(lambda: start(updater=Updater(), tablet=tablet))
+    tablet.close()
     if restart:
         os.execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])
     return status

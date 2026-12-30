@@ -63,8 +63,9 @@ nueva. Tiza lo mira en GitHub al abrirse, y no hace ninguna otra conexión.
 Las pizarras se guardan en `~/Tiza`. Para hacer una copia de seguridad basta con copiar esa carpeta.
 
 Funciona con ratón y con cualquier tableta gráfica. Para la ISKN Repaper en Linux existe
-[repaper-linux](https://github.com/Guillermo-GJ/repaper-linux): en modo tableta, uno de sus botones
-pone y quita la goma y el otro deshace. Pulsa `?` dentro de una pizarra para ver los atajos.
+[repaper-linux](https://github.com/Guillermo-GJ/repaper-linux): descárgalo al lado de la carpeta de Tiza y
+aparecerá un botón para activar la tableta. Uno de los botones de la tableta pone y quita la goma y el
+otro deshace. Pulsa `?` dentro de una pizarra para ver los atajos.
 
 ## Más información
 
