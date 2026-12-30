@@ -97,6 +97,12 @@ def main(argv=None) -> int:
     parser.add_argument(
         "--server-only", action="store_true", help="do not open a window; use it from a browser"
     )
+    parser.add_argument(
+        "--record",
+        type=Path,
+        metavar="DIR",
+        help="write how the pen moves to a folder, to study the handwriting (nothing is sent)",
+    )
     parser.add_argument("--install", action="store_true", help="add Tiza to the applications menu")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     args = parser.parse_args(argv)
@@ -130,8 +136,18 @@ def main(argv=None) -> int:
             file=sys.stderr,
         )
         return 1
-    tablet = Tablet()
-    status, restart = run(lambda: start(updater=Updater(), tablet=tablet))
+    recording = args.record and args.record.expanduser().resolve()
+    if recording:
+        recording.mkdir(parents=True, exist_ok=True)
+        print(f"Recording to {recording}")
+    tablet = Tablet(log=recording and recording / "tablet.jsonl")
+
+    def start_desktop():
+        strokes = recording and recording / "strokes.jsonl"
+        server, url = start(updater=Updater(), tablet=tablet, recording=strokes)
+        return server, f"{url}?record" if recording else url
+
+    status, restart = run(start_desktop)
     tablet.close()
     if restart:
         os.execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])

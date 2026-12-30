@@ -54,7 +54,8 @@ class TabletTest(unittest.TestCase):
     def test_turns_on_and_off(self):
         self.install()
         self.plug()
-        self.assertEqual(self.tablet.state(), {"supported": True, "on": False})
+        expected = {"supported": True, "plugged": True, "on": False}
+        self.assertEqual(self.tablet.state(), expected)
         self.tablet.start(270)
         self.assertTrue(self.tablet.state()["on"])
         self.tablet.start(90, ["undo", "none"])  # turned: the first driver is replaced
@@ -65,6 +66,17 @@ class TabletTest(unittest.TestCase):
         )
         self.tablet.stop()
         self.assertEqual(running_drivers(), [])
+
+    def test_closing_does_not_leave_it_running(self):
+        self.install("import time; time.sleep(60)")  # it never answers
+        self.plug()
+        starting = threading.Thread(target=self.assert_fails, args=["failed"])
+        starting.start()
+        while not running_drivers():
+            time.sleep(0.02)
+        self.tablet.close()
+        starting.join(5)
+        self.assertFalse(starting.is_alive())
 
     def test_controls_a_driver_started_from_a_terminal(self):
         self.install()
@@ -113,14 +125,17 @@ class TabletTest(unittest.TestCase):
             response = connection.getresponse()
             return response.status, json.load(response)
 
-        self.assertEqual(request("GET"), (200, {"supported": True, "on": False}))
+        off = {"supported": True, "plugged": False, "on": False}
+        self.assertEqual(request("GET"), (200, off))
         self.assertEqual(request("POST", {"rotation": 45})[0], 400)
         for buttons in (["undo"], ["undo", "ctrl+q"], "undo", [1, 2]):
             self.assertEqual(request("POST", {"rotation": 0, "buttons": buttons})[0], 400)
         self.assertEqual(request("POST", {"rotation": 0}), (503, {"error": "unplugged"}))
         self.plug()
-        self.assertEqual(request("POST", {"rotation": 0}), (200, {"supported": True, "on": True}))
-        self.assertEqual(request("DELETE"), (200, {"supported": True, "on": False}))
+        self.assertEqual(
+            request("POST", {"rotation": 0}), (200, {**off, "plugged": True, "on": True})
+        )
+        self.assertEqual(request("DELETE"), (200, {**off, "plugged": True}))
 
 
 if __name__ == "__main__":

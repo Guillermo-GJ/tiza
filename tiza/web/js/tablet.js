@@ -2,10 +2,11 @@
 import { api } from './api.js';
 import { reasonOf, t } from './i18n.js';
 import { ICONS } from './icons.js';
-import { field, h, popover, segmented, select, toast } from './ui.js';
+import { checkbox, field, h, popover, segmented, select, toast } from './ui.js';
 
 const ROTATION_KEY = 'tiza-tablet-rotation';
 const BUTTONS_KEY = 'tiza-tablet-buttons';
+const MANUAL_KEY = 'tiza-tablet-manual';
 const CHECK_EVERY = 5000;
 // Degrees the tablet is turned, by the side its cable comes out of.
 const ROTATIONS = { left: 270, top: 0, right: 90, bottom: 180 };
@@ -26,6 +27,7 @@ let state = { supported: false, on: false };
 let busy = false;
 let message = '';
 let timer = 0;
+let wasPlugged = false;
 let render = () => {}; // of the button on screen; there is only one at a time
 
 const side = () => localStorage.getItem(ROTATION_KEY) || 'left';
@@ -39,16 +41,19 @@ function buttons() {
 function update(newState) {
   state = newState;
   clearTimeout(timer);
-  if (state.on) timer = setTimeout(watch, CHECK_EVERY);
+  if (state.supported) timer = setTimeout(check, CHECK_EVERY);
   render();
 }
 
-/** While it is on, notice when it is unplugged. */
-async function watch() {
+/** Notice when the tablet is plugged in, and then turn it on, or when it is lost. */
+async function check() {
   const current = await api.tablet().catch(() => state);
   if (busy) return;
-  if (!current.on) toast(t('tablet.lost'));
+  if (state.on && !current.on) toast(t('tablet.lost'));
   update(current);
+  const appeared = current.plugged && !wasPlugged;
+  wasPlugged = Boolean(current.plugged);
+  if (appeared && !current.on && !localStorage.getItem(MANUAL_KEY)) turnOn();
 }
 
 async function run(action, text) {
@@ -117,6 +122,9 @@ export function tabletButton() {
       { class: 'options' },
       field(t('tablet.cable'), cable),
       h('div', { class: 'columns' }, buttons().map(buttonField)),
+      checkbox(t('tablet.auto'), !localStorage.getItem(MANUAL_KEY), (auto) =>
+        auto ? localStorage.removeItem(MANUAL_KEY) : localStorage.setItem(MANUAL_KEY, '1'),
+      ),
     );
     render();
     return popover(button, [status, options, action], 'wide tablet');
@@ -132,6 +140,6 @@ export function tabletButton() {
     options?.toggleAttribute('inert', busy);
   };
   render();
-  if (!busy) api.tablet().then(update, () => {});
+  if (!busy) check();
   return button;
 }

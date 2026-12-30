@@ -10,6 +10,7 @@ import {
   MAX_PENS,
   PALETTE,
   sliderToWidth,
+  widthLevels,
   widthToSlider,
 } from './pens.js';
 
@@ -189,7 +190,25 @@ export class Dock {
       editor.input.updateCursor();
       refresh();
     };
+    const levels = h('div', { class: 'levels' });
+    const drawLevels = () =>
+      levels.replaceChildren(
+        ...widthLevels(pen).map((width, i) =>
+          h(
+            'button',
+            {
+              type: 'button',
+              title: t('pen.level', { n: i + 1 }),
+              'aria-label': t('pen.level', { n: i + 1 }),
+              'aria-pressed': String(width === pen.width),
+              onclick: () => change({ width }),
+            },
+            h('span', { style: `height: ${pen.highlighter ? width * 0.6 : width}px` }),
+          ),
+        ),
+      );
     const refresh = () => {
+      drawLevels();
       const width = Math.min(34, pen.width * editor.canvas.view.zoom);
       preview.innerHTML =
         '<svg viewBox="0 0 220 40"><path d="M20 24C50 0 74 42 110 20s62-14 90 2" fill="none"' +
@@ -213,7 +232,7 @@ export class Dock {
     popover(anchor, [
       segmented(t('pen.kind'), kinds, pen.highlighter ? 'highlighter' : 'pen', changeKind),
       preview,
-      field(t('pen.width'), h('div', { class: 'slider' }, slider, reset)),
+      field(t('pen.width'), [levels, h('div', { class: 'slider' }, slider, reset)]),
       h(
         'div',
         { class: 'palette' },
