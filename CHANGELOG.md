@@ -10,6 +10,8 @@ follows [Semantic Versioning](https://semver.org/).
 - Screenshots of documents adapt to the theme: on the dark board they are shown with a dark background and
   light text, and in the exports too. It can be changed for each picture.
 - Going to 100 % and showing everything move the board smoothly instead of jumping.
+- Cropping a picture is easier to understand: what will be cut off goes dark, the edges that can be dragged
+  stand out, and there are buttons to crop and to cancel. A click outside the picture also crops it.
 
 ### Fixed
 

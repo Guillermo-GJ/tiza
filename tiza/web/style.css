@@ -511,6 +511,19 @@ svg {
   height: 22px;
 }
 
+.crop-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px 0 8px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.selection-bar .primary {
+  margin-left: 4px;
+}
+
 .color-wheel {
   display: block;
   width: 20px;

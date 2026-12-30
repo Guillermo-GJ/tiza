@@ -132,6 +132,34 @@ test('pastes a screenshot, and moves, stretches, rotates and crops it', async ({
   expect(cropped.w).toBeCloseTo(310, -1);
 });
 
+test('crops from any point of a side, and by clicking outside', async ({ board, page }) => {
+  await board.open();
+  await board.copyScreenshot();
+  await page.keyboard.press('Control+v');
+  await expect(page.locator('.selection-bar')).toBeVisible();
+  const [original] = await board.items();
+  const bar = page.locator('.selection-bar');
+
+  await page.mouse.dblclick(683, 384);
+  await expect(bar).toContainText('Drag the edges');
+  const whole = bar.getByRole('button', { name: 'Whole picture' });
+  await expect(whole).toBeHidden(); // nothing has been cut off yet
+  await board.drag([883, 320], [783, 330]); // the right side, away from its middle
+  await whole.click();
+  await expect(whole).toBeHidden();
+  await board.drag([883, 320], [783, 330]);
+  await bar.getByRole('button', { name: 'Cancel' }).click();
+  expect(await board.items()).toEqual([original]);
+
+  await page.mouse.dblclick(683, 384);
+  await board.drag([883, 320], [783, 330]);
+  await page.mouse.click(1100, 600);
+  await expect(bar).not.toContainText('Drag the edges');
+  const [cropped] = await board.items();
+  expect(cropped.w).toBeCloseTo(300, 0);
+  expect(cropped.h).toBe(240);
+});
+
 test('the bar stays under the pointer while its buttons are pressed', async ({ board, page }) => {
   await board.open();
   await board.copyScreenshot();
