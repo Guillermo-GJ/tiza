@@ -1,7 +1,7 @@
 // Drawing on canvas: items, paper and A4 page marks.
 import { assetUrl } from './api.js';
 import { inkColor } from './color.js';
-import { A4, tracePath } from './geometry.js';
+import { A4, traceOutline, tracePath } from './geometry.js';
 
 export const PAPER_COLOR = { light: '#ffffff', dark: '#31302e' };
 export const FONT = 'Ubuntu, system-ui, "Segoe UI", Roboto, sans-serif';
@@ -55,13 +55,15 @@ const DETAIL_LEVELS = [
   { minZoom: 0, spacing: 7 },
 ].map((level) => ({ ...level, paths: new WeakMap() }));
 
-function pathOf(stroke, zoom) {
-  const isShort = stroke.points.length < 12;
-  const level = isShort ? DETAIL_LEVELS[0] : DETAIL_LEVELS.find((l) => zoom >= l.minZoom);
+const levelOf = (stroke, zoom) =>
+  stroke.points.length < 12 ? DETAIL_LEVELS[0] : DETAIL_LEVELS.find((l) => zoom >= l.minZoom);
+
+function pathOf(stroke, level) {
   let path = level.paths.get(stroke);
   if (!path) {
     path = new Path2D();
     if (level.spacing) traceCoarse(stroke.points, level.spacing, path);
+    else if (stroke.widths) traceOutline(stroke, path);
     else tracePath(stroke, path);
     level.paths.set(stroke, path);
   }
@@ -91,11 +93,18 @@ export function drawItem(ctx, item, { dark, zoom = 1, onLoad } = {}) {
 }
 
 function drawStroke(ctx, stroke, dark, zoom) {
+  const level = levelOf(stroke, zoom);
+  if (stroke.widths && !level.spacing) {
+    ctx.fillStyle = inkColor(stroke.color, dark);
+    ctx.fill(pathOf(stroke, level));
+    return;
+  }
   ctx.lineCap = ctx.lineJoin = 'round';
-  ctx.lineWidth = stroke.width;
+  // From afar, an uneven stroke is drawn with its usual width.
+  ctx.lineWidth = stroke.widths ? stroke.width * 0.7 : stroke.width;
   ctx.strokeStyle = stroke.highlighter ? stroke.color : inkColor(stroke.color, dark);
   if (stroke.highlighter) ctx.globalAlpha = HIGHLIGHTER_OPACITY;
-  ctx.stroke(pathOf(stroke, zoom));
+  ctx.stroke(pathOf(stroke, level));
   ctx.globalAlpha = 1;
 }
 

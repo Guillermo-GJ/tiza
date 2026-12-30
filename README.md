@@ -18,6 +18,8 @@ write, and it does not slow down when you do.
 ## Features
 
 - **Pens:** up to nine pens and highlighters, each with its own color and width.
+- **Better handwriting:** an optional mode corrects the tremor of the hand while you write and makes
+  strokes thinner where you go faster, like ink.
 - **Two erasers:** one removes whole strokes; the other, round or square, only what it touches.
 - **Pictures:** paste screenshots, then move, crop, rotate, stretch, mirror or lock them to write
   on top.
@@ -26,6 +28,7 @@ write, and it does not slow down when you do.
 - **Light and dark themes.** Ink adapts: what is written in black looks white on the dark board.
 - **A dock you can move** anywhere, and a teaching mode that hides everything but the board.
 - **Autosave**, undo and redo, backups and a trash.
+- **ISKN Repaper tablets** are turned on from the app, and their buttons do what you choose.
 - In **English and Spanish**.
 
 | Library | Dark theme |
@@ -62,8 +65,9 @@ looks for it on GitHub when it is opened; it makes no other connections.
 Boards are saved in `~/Tiza`. Copying that folder is all it takes to make a backup.
 
 It works with a mouse and with any graphics tablet. For the ISKN Repaper on Linux there is
-[repaper-linux](https://github.com/Guillermo-GJ/repaper-linux), whose tablet mode makes one of its
-buttons toggle the eraser and the other one undo. Press `?` inside a board to see every shortcut.
+[repaper-linux](https://github.com/Guillermo-GJ/repaper-linux): download it next to the folder of Tiza
+and a button will show up to turn the tablet on. One of the buttons of the tablet toggles the eraser and
+the other one undoes. Press `?` inside a board to see every shortcut.
 
 ## How it works
 

@@ -9,7 +9,7 @@ const ARROWS = {
   arrowup: [0, -1],
   arrowdown: [0, 1],
 };
-const NO_REPEAT = new Set(['f', 'f9', 'e', '?']);
+const NO_REPEAT = new Set(['f', 'f9', 'e', 's', '?']);
 const DURING_GESTURE = new Set(['z', 'escape', 'f9']); // the rest wait until it is over
 
 export function bindShortcuts(editor) {
@@ -35,6 +35,7 @@ export function bindShortcuts(editor) {
     v: () => editor.use('select'),
     h: () => editor.use('pan'),
     t: () => editor.use('text'),
+    s: () => editor.toggleImproveWriting(),
     f: () => editor.toggleTeachingMode(),
     '+': () => canvas.zoomBy(1.25),
     '-': () => canvas.zoomBy(1 / 1.25),
@@ -72,6 +73,10 @@ export function bindShortcuts(editor) {
   }
 
   editor.listen(document, 'keydown', (e) => {
+    if (e.key === 'Escape' && e.target.closest?.('.popover')) {
+      closePopover();
+      return canvas.focus();
+    }
     if (e.target.closest?.('input, textarea, dialog')) return;
     if (document.querySelector('dialog[open]')) return;
     const key = e.key.toLowerCase();

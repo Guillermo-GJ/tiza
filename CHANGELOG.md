@@ -3,6 +3,26 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 follows [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-12-30
+
+### Added
+
+- A button for the Repaper tablet, with [repaper-linux](https://github.com/Guillermo-GJ/repaper-linux)
+  0.3.0 or later next to the folder of Tiza. What each button of the tablet does can be chosen there. The
+  tablet is turned on by itself when Tiza opens or when it is plugged in, unless that is turned off.
+- A mode that improves the handwriting while writing and makes the strokes thinner where the pen goes
+  faster, like ink.
+- Five widths to choose with one click for each pen.
+- Updating Tiza also updates repaper-linux.
+- `--record DIR` writes how the pen moves to a folder, to study the handwriting.
+
+### Fixed
+
+- The pointer was hard to see, and with a tablet it sometimes disappeared or there were two.
+- Escape did not close the menu of a pen after moving its slider.
+- Going back right after opening Tiza could leave the board on screen.
+- The icon looked bigger than those of other apps in the dock, and too small inside the app.
+
 ## [0.3.0] - 2026-12-27
 
 ### Added
@@ -53,6 +73,7 @@ follows [Semantic Versioning](https://semver.org/).
 
 First version: pens, erasers, pictures, text, shapes, themes, export and autosave.
 
+[0.4.0]: https://github.com/Guillermo-GJ/tiza/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Guillermo-GJ/tiza/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/Guillermo-GJ/tiza/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/Guillermo-GJ/tiza/compare/v0.1.0...v0.2.0

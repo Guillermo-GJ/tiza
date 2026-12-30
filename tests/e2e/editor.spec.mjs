@@ -200,6 +200,9 @@ for (const format of ['PDF', 'PNG', 'SVG']) {
   test(`exports to ${format}`, async ({ board, page }) => {
     await board.open();
     await board.drag([300, 300], [600, 300]);
+    await page.keyboard.press('s'); // the next one has an uneven width
+    await board.drag([300, 340], [600, 340]);
+    await page.keyboard.press('s');
     await board.copyScreenshot();
     await page.keyboard.press('Control+v');
     await page.keyboard.press('Escape');
@@ -275,7 +278,9 @@ test('stays fast with 20,000 strokes', async ({ board, page }) => {
       y += (random() - 0.5) * 7;
       points.push(Math.round(x), Math.round(y));
     }
-    return { id: `s${i}`, type: 'stroke', color: '#1b1f24', width: 2.5, points };
+    const widths = Array.from({ length: 30 }, () => 60 + Math.round(random() * 40));
+    const stroke = { id: `s${i}`, type: 'stroke', color: '#1b1f24', width: 2.5, points };
+    return i % 2 ? stroke : { ...stroke, widths };
   });
   await board.open({ version: 1, background: 'grid', pages: '', items });
   const saving = page.waitForRequest((r) => r.method() === 'PUT' && /boards\/\w+$/.test(r.url()));
@@ -294,4 +299,60 @@ test('stays fast with 20,000 strokes', async ({ board, page }) => {
   const frames = (await page.evaluate(() => window.frames_)).sort((a, b) => a - b);
   expect(frames[Math.floor(frames.length / 2)]).toBeLessThan(34);
   expect((await saving).postData().length).toBeLessThan(5000); // only the new stroke is sent
+});
+
+test('improves the handwriting while writing', async ({ board, page }) => {
+  await board.open();
+  const zigzag = Array.from({ length: 40 }, (_, i) => [300 + i * 8, 300 + (i % 2 ? 3 : -3)]);
+  const roughness = ({ points }) => {
+    const ys = points.filter((_, i) => i % 2).slice(4, -4);
+    return Math.max(...ys) - Math.min(...ys);
+  };
+  const write = async (offset) => {
+    await page.mouse.move(300, 300 + offset);
+    await page.mouse.down();
+    for (const [x, y] of zigzag) await page.mouse.move(x, y + offset);
+    await page.mouse.up();
+  };
+  await write(0);
+  await board.button('Improve my handwriting').click();
+  await expect(board.button('Improve my handwriting')).toHaveAttribute('aria-pressed', 'true');
+  await write(120);
+  const [plain, improved] = await board.items();
+  expect(roughness(improved)).toBeLessThan(roughness(plain) / 2);
+  expect(plain.widths).toBeUndefined();
+  expect(improved.widths).toHaveLength(improved.points.length / 2);
+  await page.keyboard.press('s');
+  await expect(board.button('Improve my handwriting')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('chooses the width of a pen with one click', async ({ board, page }) => {
+  await board.open();
+  await board.button('Pen 1').click(); // already in use: it opens its menu
+  await board.button('Width 5 of 5').click();
+  await expect(board.button('Width 5 of 5')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await board.drag([300, 300], [600, 300]);
+  const [stroke] = await board.items();
+  expect(stroke.width).toBe(14);
+  await board.button('Pen 1').click();
+  await board.button('Reset the width').click();
+  await expect(board.button('Width 2 of 5')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('records how the pen moves, as it is', async ({ board, page }) => {
+  const recorded = [];
+  await page.route('**/api/recording', (route) => {
+    recorded.push(route.request().postDataJSON());
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.goto('/?record');
+  await expect(page.getByText('Recording how you write')).toBeVisible();
+  await page.getByRole('button', { name: 'New board' }).first().click();
+  await expect(page.locator('.editor')).toBeVisible();
+  await board.drag([300, 300], [600, 300]);
+  await expect.poll(() => recorded.length).toBe(1);
+  const [{ pointer, tool, samples }] = recorded;
+  expect([pointer, tool, samples[0].slice(0, 2)]).toEqual(['mouse', 'Pen 1', [300, 300]]);
+  expect(samples.at(-1)[2]).toBeGreaterThan(samples[0][2]);
 });

@@ -10,6 +10,7 @@ import {
   MAX_PENS,
   PALETTE,
   sliderToWidth,
+  widthLevels,
   widthToSlider,
 } from './pens.js';
 
@@ -35,6 +36,9 @@ export class Dock {
       });
     this.shapeButton = tool('shapes', t('tool.shapes'), 'shape', (e) =>
       this.#openShapeMenu(e.currentTarget),
+    );
+    this.improveButton = iconButton('improve', t('tool.improve'), () =>
+      editor.toggleImproveWriting(),
     );
     const grip = h('div', { class: 'grip', title: t('tool.moveDock'), html: ICONS.grip });
     this.element = h(
@@ -100,6 +104,7 @@ export class Dock {
     if (pens.length < MAX_PENS) {
       this.pens.append(iconButton('plus', t('tool.addPen'), () => this.#addPen()));
     }
+    this.pens.append(this.improveButton);
     this.position.apply(); // its size may have changed
   }
 
@@ -122,6 +127,7 @@ export class Dock {
       const pressed = editor.tool === 'pen' && editor.settings.pen === i;
       button.setAttribute('aria-pressed', String(pressed));
     });
+    this.improveButton.setAttribute('aria-pressed', String(editor.settings.improveWriting));
     this.shapeButton.innerHTML = ICONS[editor.tool === 'shape' ? editor.shape : 'shapes'];
     editor.input?.updateCursor();
   }
@@ -184,7 +190,25 @@ export class Dock {
       editor.input.updateCursor();
       refresh();
     };
+    const levels = h('div', { class: 'levels' });
+    const drawLevels = () =>
+      levels.replaceChildren(
+        ...widthLevels(pen).map((width, i) =>
+          h(
+            'button',
+            {
+              type: 'button',
+              title: t('pen.level', { n: i + 1 }),
+              'aria-label': t('pen.level', { n: i + 1 }),
+              'aria-pressed': String(width === pen.width),
+              onclick: () => change({ width }),
+            },
+            h('span', { style: `height: ${pen.highlighter ? width * 0.6 : width}px` }),
+          ),
+        ),
+      );
     const refresh = () => {
+      drawLevels();
       const width = Math.min(34, pen.width * editor.canvas.view.zoom);
       preview.innerHTML =
         '<svg viewBox="0 0 220 40"><path d="M20 24C50 0 74 42 110 20s62-14 90 2" fill="none"' +
@@ -208,7 +232,7 @@ export class Dock {
     popover(anchor, [
       segmented(t('pen.kind'), kinds, pen.highlighter ? 'highlighter' : 'pen', changeKind),
       preview,
-      field(t('pen.width'), h('div', { class: 'slider' }, slider, reset)),
+      field(t('pen.width'), [levels, h('div', { class: 'slider' }, slider, reset)]),
       h(
         'div',
         { class: 'palette' },

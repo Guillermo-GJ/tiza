@@ -14,6 +14,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from .storage import BoardStore, Conflict, Invalid, NotFound, image_type
+from .tablet import BUTTON_ACTIONS, DEFAULT_BUTTONS, ROTATIONS, Tablet, TabletError
 from .updates import LocalChanges, Offline, Updater
 
 WEB_ROOT = Path(__file__).resolve().parent / "web"
@@ -38,7 +39,10 @@ class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     server_version = "Tiza"
     store: BoardStore
-    updater: Updater | None  # only the desktop window can restart itself
+    # Only with the desktop window: it can restart itself, and it is on the same computer.
+    updater: Updater | None
+    tablet: Tablet | None
+    recording: Path | None  # where the page writes how the pen moves, to study it
 
     def log_message(self, *args):
         pass
@@ -113,6 +117,8 @@ class Handler(BaseHTTPRequestHandler):
             self._error(409, "local changes")
         except Offline:
             self._error(502, "offline")
+        except TabletError as e:
+            self._error(503, str(e))
         except (BrokenPipeError, ConnectionResetError):
             pass
         except OSError as e:
@@ -208,6 +214,38 @@ class Handler(BaseHTTPRequestHandler):
         self.updater.apply()
         self._json({"ok": True})
 
+    def _tablet(self):
+        self._json(self.tablet.state() if self.tablet else {"supported": False})
+
+    def _start_tablet(self):
+        body = self._json_body()
+        rotation, buttons = body.get("rotation"), body.get("buttons", list(DEFAULT_BUTTONS))
+        if not self.tablet:
+            raise NotFound("tablet")
+        if rotation not in ROTATIONS:
+            raise Invalid("rotation")
+        known = isinstance(buttons, list) and all(
+            isinstance(action, str) and action in BUTTON_ACTIONS for action in buttons
+        )
+        if not known or len(buttons) != len(DEFAULT_BUTTONS):
+            raise Invalid("buttons")
+        self.tablet.start(rotation, buttons)
+        self._tablet()
+
+    def _stop_tablet(self):
+        if not self.tablet:
+            raise NotFound("tablet")
+        self.tablet.stop()
+        self._tablet()
+
+    def _record(self):
+        if not self.recording:
+            raise NotFound("recording")
+        line = json.dumps(self._json_body())
+        with self.recording.open("a", encoding="utf-8") as file:
+            file.write(line + "\n")
+        self._json({"ok": True})
+
 
 _BOARD = r"/api/boards/([a-z0-9]+)"
 ROUTES = [
@@ -232,6 +270,10 @@ ROUTES = [
     ("PUT", "/api/settings", Handler._save_settings),
     ("GET", "/api/update", Handler._check_update),
     ("POST", "/api/update", Handler._apply_update),
+    ("GET", "/api/tablet", Handler._tablet),
+    ("POST", "/api/tablet", Handler._start_tablet),
+    ("DELETE", "/api/tablet", Handler._stop_tablet),
+    ("POST", "/api/recording", Handler._record),
 ]
 
 
@@ -239,6 +281,18 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
 
 
-def create_server(root: str | Path, port: int, updater: Updater | None = None) -> Server:
-    handler = type("BoundHandler", (Handler,), {"store": BoardStore(root), "updater": updater})
+def create_server(
+    root: str | Path,
+    port: int,
+    updater: Updater | None = None,
+    tablet: Tablet | None = None,
+    recording: Path | None = None,
+) -> Server:
+    attributes = {
+        "store": BoardStore(root),
+        "updater": updater,
+        "tablet": tablet,
+        "recording": recording,
+    }
+    handler = type("BoundHandler", (Handler,), attributes)
     return Server(("127.0.0.1", port), handler)

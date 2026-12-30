@@ -1,5 +1,5 @@
 // Minimal PDF writer. Strokes stay as vectors, so they are sharp at any size.
-import { tracePath } from './geometry.js';
+import { traceOutline, tracePath } from './geometry.js';
 
 const number = (value) => {
   const text = value.toFixed(2);
@@ -164,9 +164,12 @@ class PdfPage {
 
   stroke(item, hex) {
     let [x, y] = [0, 0];
-    this.write(`q ${item.highlighter ? '/Highlighter gs ' : ''}${color(hex)} RG`);
+    this.write(
+      `q ${item.highlighter ? '/Highlighter gs ' : ''}${color(hex)} ${item.widths ? 'rg' : 'RG'}`,
+    );
     this.write(`${number(item.width)} w`);
-    tracePath(item, {
+    const trace = item.widths ? traceOutline : tracePath;
+    trace(item, {
       moveTo: (x1, y1) => {
         this.write(`${numbers(x1, y1)} m`);
         [x, y] = [x1, y1];
@@ -183,8 +186,9 @@ class PdfPage {
         this.write(`${numbers(...c1, ...c2, x1, y1)} c`);
         [x, y] = [x1, y1];
       },
+      closePath: () => this.write('h'),
     });
-    this.write('S Q');
+    this.write(item.widths ? 'f Q' : 'S Q');
   }
 
   /** Draw an embedded picture in the frame of `item`, with its rotation, flip and crop. */

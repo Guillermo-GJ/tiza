@@ -2,7 +2,8 @@
 import { boxOfAll } from '../geometry.js';
 import { t } from '../i18n.js';
 import { ICONS } from '../icons.js';
-import { closePopover, h, iconButton } from '../ui.js';
+import { tabletButton } from '../tablet.js';
+import { closePopover, h, iconButton, toast } from '../ui.js';
 import { BoardCanvas } from './board-canvas.js';
 import { Clipboard } from './clipboard.js';
 import { Dock } from './dock.js';
@@ -95,6 +96,7 @@ export class Editor {
       h(
         'div',
         { class: 'panel top-right' },
+        tabletButton(),
         iconButton('paper', t('editor.paper'), (e) => openPaperMenu(this, e.currentTarget)),
         iconButton('export', t('editor.export'), () => openExportDialog(this)),
         this.themeButton,
@@ -218,6 +220,14 @@ export class Editor {
     this.settings.pen = index;
     this.app.saveSettings();
     this.use('pen');
+  }
+
+  /** Turn on or off the correction of the handwriting while writing. */
+  toggleImproveWriting() {
+    this.settings.improveWriting = !this.settings.improveWriting;
+    this.app.saveSettings();
+    this.dock.update();
+    toast(t(this.settings.improveWriting ? 'tool.improveOn' : 'tool.improveOff'));
   }
 
   useShape(shape) {

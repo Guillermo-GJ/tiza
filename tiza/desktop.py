@@ -178,10 +178,25 @@ class Window(QMainWindow):
         self.activateWindow()
 
 
-def run(start_server) -> tuple[int, bool]:
+def part_of_desktop(screen, others) -> str | None:
+    """Where a screen is on the desktop, as fractions: left,top,width,height."""
+    if len(others) < 2:
+        return None
+    area, desktop = screen.geometry(), screen.virtualGeometry()
+    values = (
+        (area.x() - desktop.x()) / desktop.width(),
+        (area.y() - desktop.y()) / desktop.height(),
+        area.width() / desktop.width(),
+        area.height() / desktop.height(),
+    )
+    return ",".join(f"{value:.5f}" for value in values)
+
+
+def run(start_server, on_screen_change) -> tuple[int, bool]:
     """Open the window. ``start_server()`` returns ``(server, url)``.
 
-    Returns the exit status and whether the app has to be started again.
+    ``on_screen_change()`` gets the part of the desktop where the window is, or None if it only has
+    one screen. Returns the exit status and whether the app has to be started again.
     """
     # Started from a terminal, Qt complains that it cannot register with the desktop portal.
     QLoggingCategory.setFilterRules("qt.qpa.services.warning=false")
@@ -211,6 +226,14 @@ def run(start_server) -> tuple[int, bool]:
 
     listener.newConnection.connect(opened_again)
     window.show()
+
+    def report_screen(*_):
+        on_screen_change(part_of_desktop(window.screen(), app.screens()))
+
+    report_screen()
+    window.windowHandle().screenChanged.connect(report_screen)
+    app.screenAdded.connect(report_screen)
+    app.screenRemoved.connect(report_screen)
     status = app.exec()
     listener.close()
     server.shutdown()

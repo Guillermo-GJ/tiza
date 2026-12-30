@@ -1,6 +1,7 @@
 // Mouse, pen and touch on the board.
 import { inkColor } from '../color.js';
 import { clamp } from '../geometry.js';
+import { setPenTip } from '../pen-pointer.js';
 import { eraserGesture, panGesture, penGesture, shapeGesture, textGesture } from './gestures.js';
 
 const LEFT = 0;
@@ -10,6 +11,7 @@ const PEN_ERASER = 5; // the other end of some pens
 
 const WHEEL_LINE = 32;
 const ZOOM_SPEED = 0.0022;
+const MIN_CURSOR_RADIUS = 4;
 
 export class PointerInput {
   #fingers = new Map();
@@ -68,7 +70,7 @@ export class PointerInput {
     }
     if (penEraser) return eraserGesture(editor, point, editor.settings.eraser);
     if (editor.isErasing) return eraserGesture(editor, point, editor.tool);
-    if (editor.tool === 'pen') return penGesture(editor, point);
+    if (editor.tool === 'pen') return penGesture(editor, point, e);
     if (editor.tool === 'shape') return shapeGesture(editor, point);
     if (editor.tool === 'text') return textGesture(editor);
     return editor.selection.gestureAt(point, e);
@@ -86,7 +88,7 @@ export class PointerInput {
       // The browser groups several points per frame; using them all gives smoother strokes.
       const points = e.getCoalescedEvents?.() || [];
       for (const point of points.length ? points : [e]) {
-        editor.gesture?.move(canvas.toBoard(point.clientX, point.clientY), e);
+        editor.gesture?.move(canvas.toBoard(point.clientX, point.clientY), e, point.timeStamp);
       }
       editor.gesture?.flush?.();
     } else if (editor.tool === 'select') {
@@ -167,6 +169,8 @@ export class PointerInput {
     else if (editor.isErasing) cursor = 'none';
     else if (editor.tool === 'pen') cursor = this.#penCursor();
     this.surface.style.cursor = cursor;
+    const writes = editor.tool === 'pen' && !editor.isPanning;
+    setPenTip(writes ? this.#penTip() : null, { hidden: editor.isErasing && !editor.isPanning });
   }
 
   #selectCursor() {
@@ -175,17 +179,30 @@ export class PointerInput {
     return editor.selection.cursorAt(editor.canvas.toBoard(...editor.pointer));
   }
 
-  /** A dot with the color and the width of the pen. */
-  #penCursor() {
+  #penTip() {
     const { pen, isDark, canvas } = this.editor;
-    const radius = clamp((pen.width * canvas.view.zoom) / 2, 2.5, 30);
-    const size = Math.ceil(radius + 2) * 2;
+    return {
+      radius: clamp((pen.width * canvas.view.zoom) / 2, 2.5, 30),
+      color: pen.highlighter ? pen.color : inkColor(pen.color, isDark),
+      opacity: pen.highlighter ? 0.5 : 1,
+    };
+  }
+
+  /** A dot with the color of the pen and its width, unless it would be too small to see. */
+  #penCursor() {
+    const { radius, color, opacity } = this.#penTip();
+    const visible = Math.max(radius, MIN_CURSOR_RADIUS);
+    const size = Math.ceil(visible + 3) * 2;
     const center = size / 2;
-    const fill = pen.highlighter ? pen.color : inkColor(pen.color, isDark);
+    const [ink, halo] = this.editor.isDark ? ['#fff', '#000'] : ['#000', '#fff'];
+    const circle = (r, attributes) =>
+      `<circle cx="${center}" cy="${center}" r="${r}" ${attributes}/>`;
     const svg =
       `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">` +
-      `<circle cx="${center}" cy="${center}" r="${radius}" fill="${fill}"` +
-      ` fill-opacity="${pen.highlighter ? 0.5 : 1}" stroke="${isDark ? '#000' : '#fff'}"/></svg>`;
+      circle(visible + 1.8, `fill="none" stroke="${ink}" stroke-opacity=".35"`) +
+      circle(visible, `fill="${color}" fill-opacity="${opacity}"`) +
+      circle(visible + 0.7, `fill="none" stroke="${halo}" stroke-width="1.4"`) +
+      '</svg>';
     const url = `data:image/svg+xml,${encodeURIComponent(svg)}`;
     return `url("${url}") ${center} ${center}, crosshair`;
   }

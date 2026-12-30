@@ -1,9 +1,9 @@
 // What the pointer does while it is held down. A gesture is an object with:
-//   move(point, event)  for every point, in board coordinates
-//   flush()             optional, once per event, after all its points
-//   draw(ctx)           optional, paints on the live layer
-//   end(point, event)   optional, when the pointer is released
-//   cancel()            optional, leaves everything as it was
+//   move(point, event, time)  for every point, in board coordinates
+//   flush()                   optional, once per event, after all its points
+//   draw(ctx)                 optional, paints on the live layer
+//   end(point, event)         optional, when the pointer is released
+//   cancel()                  optional, leaves everything as it was
 import {
   boxOf,
   boxOfPoints,
@@ -14,9 +14,12 @@ import {
   touchesStroke,
 } from '../geometry.js';
 import { drawItem } from '../render.js';
+import { createSmoother } from '../smoothing.js';
 import { newId } from './ids.js';
 
 const SMOOTHING = 0.6; // 1 follows the pointer exactly; less removes the tremor of the hand
+const REACH = 18; // px of the stroke that count to improve each of its points
+const WIDEST = 1.5; // times the width of the pen, for an uneven stroke where it is widest
 
 function newStroke({ color, width, highlighter }, points, extra) {
   const stroke = { id: newId(), type: 'stroke', color, width, points, ...extra };
@@ -24,25 +27,61 @@ function newStroke({ color, width, highlighter }, points, extra) {
   return stroke;
 }
 
-export function penGesture(editor, start) {
-  const { canvas } = editor;
-  const stroke = newStroke(editor.pen, start.map(round));
+/** Follows the pointer closely: it only removes the noise. */
+function plainInk(start) {
+  const points = start.map(round);
   let [smoothX, smoothY] = start;
   const add = (x, y, minDistance) => {
-    const { points } = stroke;
-    const distance = Math.hypot(x - points.at(-2), y - points.at(-1)) * canvas.view.zoom;
+    const distance = Math.hypot(x - points.at(-2), y - points.at(-1));
     if (distance >= minDistance) points.push(round(x), round(y));
   };
   return {
-    move([x, y]) {
+    result: () => ({ points }),
+    move(x, y, pixel) {
       smoothX += (x - smoothX) * SMOOTHING;
       smoothY += (y - smoothY) * SMOOTHING;
-      add(smoothX, smoothY, 0.8);
+      add(smoothX, smoothY, 0.8 * pixel);
     },
-    // A copy, because the cached path of an item assumes that it never changes.
-    draw: (ctx) => drawItem(ctx, { ...stroke }, { dark: editor.isDark }),
-    end([x, y]) {
-      add(x, y, 0.3);
+    end: (x, y, pixel) => add(x, y, 0.3 * pixel),
+  };
+}
+
+/** Corrects the handwriting on the way and, except with highlighters, makes its width vary. */
+function improvedInk(start, pixel, time, { width, highlighter }) {
+  const smoother = createSmoother(REACH * pixel, pixel);
+  let last = start;
+  const add = (x, y, time, minDistance) => {
+    if (Math.hypot(x - last[0], y - last[1]) < minDistance) return;
+    last = [x, y];
+    smoother.add(x, y, time);
+  };
+  smoother.add(...start, time);
+  return {
+    result() {
+      const points = smoother.points.map(round);
+      if (highlighter || points.length === 2) return { points };
+      return { points, widths: [...smoother.widths], width: round(width * WIDEST) };
+    },
+    move: (x, y, _, time) => add(x, y, time, 0.8 * pixel),
+    end: (x, y, _, time) => add(x, y, time, 0.3 * pixel),
+  };
+}
+
+export function penGesture(editor, start, event) {
+  const { canvas, pen } = editor;
+  const pixel = 1 / canvas.view.zoom;
+  const ink = editor.settings.improveWriting
+    ? improvedInk(start, pixel, event.timeStamp, pen)
+    : plainInk(start);
+  // A new one every time, because what is cached of an item assumes that it never changes.
+  const id = newId();
+  const currentStroke = () => ({ ...newStroke(pen, []), id, ...ink.result() });
+  return {
+    move: ([x, y], _, time) => ink.move(x, y, pixel, time),
+    draw: (ctx) => drawItem(ctx, currentStroke(), { dark: editor.isDark }),
+    end([x, y], { timeStamp }) {
+      ink.end(x, y, pixel, timeStamp);
+      const stroke = currentStroke();
       const before = editor.items;
       editor.items = [...before, stroke];
       canvas.drawOnTop(stroke);
@@ -89,7 +128,7 @@ export function eraserGesture(editor, start, tool) {
       const y = a[1] + ((b[1] - a[1]) * k) / steps;
       strokes = strokes.flatMap((stroke) => {
         const pieces = eraseUnder(stroke, x, y, radius, shape);
-        return pieces ? pieces.map((points) => ({ ...stroke, id: newId(), points })) : [stroke];
+        return pieces ? pieces.map((piece) => ({ ...stroke, ...piece, id: newId() })) : [stroke];
       });
     }
     return strokes;

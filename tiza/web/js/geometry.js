@@ -5,7 +5,8 @@
  * going back to the previous list, and lets everything derived from an item be cached.
  *
  * @typedef {{id: string, type: 'stroke', color: string, width: number, points: number[],
- *   highlighter?: 1, straight?: 1}} Stroke points are [x, y, x, y, …]
+ *   widths?: number[], highlighter?: 1, straight?: 1}} Stroke points are [x, y, x, y, …] and widths,
+ *   if it is not even, how wide it is at each point, in % of its width
  * @typedef {{id: string, type: 'image', asset: string, x: number, y: number, w: number, h: number,
  *   angle: number, crop: number[], flipX: number, flipY: number, locked?: 1}} Image (x, y) is the
  *   center and crop is [x, y, w, h] as fractions of the original picture
@@ -222,41 +223,54 @@ function clipInterval(from, to) {
 /**
  * Remove the part of a stroke that is under the eraser.
  * @param {'circle' | 'square'} shape
- * @returns {number[][] | null} points of each remaining piece, or null if it was not touched
+ * @returns {{points: number[], widths?: number[]}[] | null} the remaining pieces, or null if it was
+ *   not touched
  */
 export function eraseUnder(stroke, cx, cy, radius, shape = 'circle') {
   const reach = radius + stroke.width / 2;
   if (!overlaps([cx - reach, cy - reach, cx + reach, cy + reach], boxOf(stroke))) return null;
-  const p = stroke.points;
+  const { points: p, widths } = stroke;
   const inside = insideEraser[shape];
+  const pointAt = (i) => ({ points: [p[i], p[i + 1]], widths: widths && [widths[i / 2]] });
+  const extend = (piece, width, ...point) => {
+    piece.points.push(...point);
+    piece.widths?.push(width);
+  };
   if (p.length === 2) return inside(p[0] - cx, p[1] - cy, 0, 0, reach) ? [] : null;
 
   const pieces = [];
-  let current = [p[0], p[1]];
+  let current = pointAt(0);
   let touched = false;
   for (let i = 0; i + 3 < p.length; i += 2) {
     const [x, y] = [p[i], p[i + 1]];
     const [dx, dy] = [p[i + 2] - x, p[i + 3] - y];
     const interval = inside(x - cx, y - cy, dx, dy, reach);
     if (!interval) {
-      current ??= [x, y];
-      current.push(p[i + 2], p[i + 3]);
+      current ??= pointAt(i);
+      extend(current, widths?.[i / 2 + 1], p[i + 2], p[i + 3]);
       continue;
     }
     touched = true;
     const [from, to] = interval;
     const at = (t) => [round(x + t * dx), round(y + t * dy)];
     if (from > 0) {
-      current ??= [x, y];
-      current.push(...at(from));
+      current ??= pointAt(i);
+      extend(current, widths?.[i / 2], ...at(from));
     }
     if (current) pieces.push(current);
-    current = to < 1 ? [...at(to), p[i + 2], p[i + 3]] : null;
+    current = null;
+    if (to < 1) {
+      const width = widths?.[i / 2 + 1];
+      current = { points: at(to), widths: widths && [width] };
+      extend(current, width, p[i + 2], p[i + 3]);
+    }
   }
   if (!touched) return null;
   if (current) pieces.push(current);
   const crumb = Math.max(0.5, stroke.width * 0.25);
-  return pieces.filter((piece) => pathLength(piece) > crumb);
+  return pieces
+    .filter(({ points }) => pathLength(points) > crumb)
+    .map(({ points, widths }) => (widths ? { points, widths } : { points }));
 }
 
 function pathLength(points) {
@@ -283,6 +297,78 @@ export function tracePath(stroke, sink) {
     sink.quadraticCurveTo(x, y, (x + p[i + 2]) / 2, (y + p[i + 3]) / 2);
   }
   sink.lineTo(p[n - 2], p[n - 1]);
+}
+
+const CIRCLE_STEPS = 8;
+const TURN = Math.cos(Math.PI / 6); // sharper turns than this get a round joint
+
+/**
+ * Describe the outline of a stroke with `widths`, to be filled with the nonzero rule. Both sides
+ * are smooth curves like the one of tracePath, joined by round ends.
+ */
+export function traceOutline({ points: p, widths, width }, sink) {
+  const n = p.length / 2;
+  const radius = (i) => (width * widths[i]) / 200;
+  const directions = [];
+  for (let i = 0; i < n; i++) {
+    const [a, b] = [Math.max(0, i - 1) * 2, Math.min(n - 1, i + 1) * 2];
+    const [dx, dy] = [p[b] - p[a], p[b + 1] - p[a + 1]];
+    const length = Math.hypot(dx, dy);
+    directions.push(length ? [dx / length, dy / length] : (directions[i - 1] ?? [1, 0]));
+  }
+  // Point at one side of the stroke: 1 is the left, looking forwards, and -1 the right.
+  const at = (i, side) => {
+    const [dx, dy] = directions[i];
+    const offset = radius(i) * side;
+    return [p[2 * i] + dy * offset, p[2 * i + 1] - dx * offset];
+  };
+  /** Arc of whole steps, clockwise on screen, from an angle. */
+  const arc = (x, y, r, from, steps) => {
+    const step = (2 * Math.PI) / CIRCLE_STEPS;
+    const outer = r / Math.cos(step / 2);
+    for (let k = 1; k <= steps; k++) {
+      const [middle, end] = [from + (k - 0.5) * step, from + k * step];
+      sink.quadraticCurveTo(
+        x + outer * Math.cos(middle),
+        y + outer * Math.sin(middle),
+        x + r * Math.cos(end),
+        y + r * Math.sin(end),
+      );
+    }
+  };
+  /** One side, from the point `i` to the other end of the stroke. */
+  const traceSide = (i, side) => {
+    for (i += side; i > 0 && i < n - 1; i += side) {
+      const [x, y] = at(i, side);
+      const [nextX, nextY] = at(i + side, side);
+      sink.quadraticCurveTo(x, y, (x + nextX) / 2, (y + nextY) / 2);
+    }
+    sink.lineTo(...at(i, side));
+    const [dx, dy] = directions[i];
+    const from = Math.atan2(-dx * side, dy * side);
+    arc(p[2 * i], p[2 * i + 1], radius(i), from, CIRCLE_STEPS / 2);
+  };
+  sink.moveTo(...at(0, 1));
+  traceSide(0, 1);
+  traceSide(n - 1, -1);
+  sink.closePath();
+
+  // The sides pinch the stroke where it turns sharply.
+  for (let i = 1; i < n - 1; i++) {
+    const [x, y] = [p[2 * i], p[2 * i + 1]];
+    const [ax, ay, bx, by] = [
+      x - p[2 * i - 2],
+      y - p[2 * i - 1],
+      p[2 * i + 2] - x,
+      p[2 * i + 3] - y,
+    ];
+    if (ax * bx + ay * by >= TURN * Math.hypot(ax, ay) * Math.hypot(bx, by)) continue;
+    // Where the curve goes by, which is not the point itself.
+    const [cx, cy] = [x + (bx - ax) / 8, y + (by - ay) / 8];
+    sink.moveTo(cx + radius(i), cy);
+    arc(cx, cy, radius(i), 0, CIRCLE_STEPS);
+    sink.closePath();
+  }
 }
 
 /**

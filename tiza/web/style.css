@@ -266,6 +266,54 @@ svg {
   font-weight: 600;
 }
 
+/* ------------------------------------------------------------------ pen pointer */
+.pen-pointer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 100;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.pen-pointer::before {
+  content: '';
+  position: absolute;
+  width: 9px;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow:
+    0 0 0 1.5px var(--board),
+    0 0 4px 1.5px rgb(0 0 0 / 0.45);
+}
+
+.pen-pointer.tip.on-board::before {
+  width: max(8px, var(--tip-size));
+  background: var(--tip-color);
+  opacity: var(--tip-opacity);
+}
+
+/* While writing, the dot is the ink itself. */
+.pen-pointer.tip.on-board.pressed::before {
+  width: var(--tip-size);
+  box-shadow: none;
+}
+
+.pen-pointer.on-board.hidden-on-board {
+  display: none;
+}
+
+.pen-pointer.away {
+  opacity: 0.45;
+}
+
+[data-pointer='pen'],
+[data-pointer='pen'] * {
+  cursor: none !important;
+}
+
 /* ------------------------------------------------------------------ dock */
 .dock {
   display: flex;
@@ -550,6 +598,37 @@ svg {
   width: 348px;
 }
 
+.popover.tablet p {
+  margin: 0;
+}
+
+.options {
+  display: grid;
+  gap: 14px;
+}
+
+.columns {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 10px;
+}
+
+select {
+  width: 100%;
+  height: 38px;
+  padding: 0 8px;
+  font: inherit;
+  color: inherit;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+
+.working svg {
+  animation: fade-in 0.7s ease-in-out infinite alternate;
+}
+
 .popover.leaving,
 .toast.leaving {
   animation: fade-out 0.14s var(--ease) both;
@@ -675,6 +754,32 @@ input[type='range'] {
   width: 100%;
   margin: 0;
   accent-color: var(--accent);
+}
+
+.levels {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.levels button {
+  display: grid;
+  place-items: center;
+  height: 34px;
+  padding: 0 7px;
+}
+
+.levels button[aria-pressed='true'] {
+  background: var(--hover);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.levels span {
+  width: 100%;
+  border-radius: 99px;
+  background: currentColor;
 }
 
 .palette {
@@ -883,8 +988,9 @@ h1 {
 }
 
 h1 img {
-  width: 34px;
-  height: 34px;
+  width: 52px;
+  height: 52px;
+  margin: -6px -4px -6px -6px; /* the icon has a margin of its own */
 }
 
 .language {

@@ -20,9 +20,12 @@ function assertClose(actual, expected, tolerance = 0.02) {
   );
 }
 
+/** Points of what is left of a stroke. */
+const eraseUnder = (...args) => G.eraseUnder(...args)?.map(({ points }) => points) ?? null;
+
 test('the partial eraser cuts a line at the exact spot', () => {
   for (const shape of ['circle', 'square']) {
-    const pieces = G.eraseUnder(stroke([0, 0, 100, 0]), 50, 0, 9, shape); // reaches 9 + 1
+    const pieces = eraseUnder(stroke([0, 0, 100, 0]), 50, 0, 9, shape); // reaches 9 + 1
     assert.equal(pieces.length, 2);
     assertClose(pieces[0], [0, 0, 40, 0]);
     assertClose(pieces[1], [60, 0, 100, 0]);
@@ -31,30 +34,61 @@ test('the partial eraser cuts a line at the exact spot', () => {
 
 test('the corners of the square eraser reach where the round one does not', () => {
   const line = stroke([0, 0, 100, 0]);
-  assert.equal(G.eraseUnder(line, 50, 9.9, 9, 'square').length, 2);
-  const [left, right] = G.eraseUnder(line, 50, 9.9, 9, 'square');
+  assert.equal(eraseUnder(line, 50, 9.9, 9, 'square').length, 2);
+  const [left, right] = eraseUnder(line, 50, 9.9, 9, 'square');
   assertClose([left.at(-2), right[0]], [40, 60]);
-  const round = G.eraseUnder(line, 50, 9.9, 9, 'circle');
+  const round = eraseUnder(line, 50, 9.9, 9, 'circle');
   assert.ok(round[1][0] - round[0].at(-2) < 4);
 });
 
 test('the square eraser handles diagonals and strokes that turn inside it', () => {
-  const [a, b] = G.eraseUnder(stroke([0, 0, 100, 100]), 50, 50, 9, 'square');
+  const [a, b] = eraseUnder(stroke([0, 0, 100, 100]), 50, 50, 9, 'square');
   assertClose([...a, ...b], [0, 0, 40, 40, 60, 60, 100, 100]);
-  const turn = G.eraseUnder(stroke([0, 0, 50, 0, 50, 100]), 50, 0, 9, 'square');
+  const turn = eraseUnder(stroke([0, 0, 50, 0, 50, 100]), 50, 0, 9, 'square');
   assertClose(turn.flat(), [0, 0, 40, 0, 50, 10, 50, 100]);
 });
 
 test('the partial eraser: misses, erases an end, erases everything', () => {
   for (const shape of ['circle', 'square']) {
-    assert.equal(G.eraseUnder(stroke([0, 0, 100, 0]), 50, 30, 9, shape), null);
-    const pieces = G.eraseUnder(stroke([0, 0, 50, 0, 100, 0]), 100, 0, 9, shape);
+    assert.equal(eraseUnder(stroke([0, 0, 100, 0]), 50, 30, 9, shape), null);
+    const pieces = eraseUnder(stroke([0, 0, 50, 0, 100, 0]), 100, 0, 9, shape);
     assert.equal(pieces.length, 1);
     assertClose(pieces[0], [0, 0, 50, 0, 90, 0]);
-    assert.deepEqual(G.eraseUnder(stroke([0, 0, 3, 0]), 1, 0, 20, shape), []);
-    assert.deepEqual(G.eraseUnder(stroke([5, 5]), 5, 5, 3, shape), []);
-    assert.equal(G.eraseUnder(stroke([5, 5]), 12, 5, 3, shape), null);
+    assert.deepEqual(eraseUnder(stroke([0, 0, 3, 0]), 1, 0, 20, shape), []);
+    assert.deepEqual(eraseUnder(stroke([5, 5]), 5, 5, 3, shape), []);
+    assert.equal(eraseUnder(stroke([5, 5]), 12, 5, 3, shape), null);
   }
+});
+
+test('the partial eraser keeps the width of each point', () => {
+  const uneven = { ...stroke([0, 0, 50, 0, 100, 0, 150, 0]), widths: [90, 80, 70, 60] };
+  const [left, right] = G.eraseUnder(uneven, 75, 0, 9);
+  assert.deepEqual(left.widths, [90, 80, 80]);
+  assert.deepEqual(right.widths, [70, 70, 60]);
+  assert.ok(!('widths' in G.eraseUnder(stroke([0, 0, 100, 0]), 50, 0, 9)[0]));
+});
+
+test('the outline of an uneven stroke follows its widths', () => {
+  const uneven = { ...stroke([0, 0, 50, 0, 100, 0, 150, 0], 10), widths: [100, 100, 50, 50] };
+  const visited = [];
+  const sink = {
+    moveTo: (x, y) => visited.push([x, y]),
+    lineTo: (x, y) => visited.push([x, y]),
+    quadraticCurveTo: (cx, cy, x, y) => visited.push([x, y]),
+    closePath: () => visited.push('close'),
+  };
+  G.traceOutline(uneven, sink);
+  assert.equal(visited.filter((v) => v === 'close').length, 1); // no sharp turns
+  const ys = (from, to) =>
+    visited.filter(([x]) => x >= from && x <= to).map(([, y]) => Math.abs(y));
+  assertClose([Math.max(...ys(-5, 30)), Math.max(...ys(130, 155))], [5, 2.5]);
+  const xs = visited.filter((v) => v !== 'close').map(([x]) => x);
+  assertClose([Math.min(...xs), Math.max(...xs)], [-5, 152.5]); // the round ends
+
+  const corner = { ...stroke([0, 0, 50, 0, 0, 5], 10), widths: [80, 80, 80] };
+  visited.length = 0;
+  G.traceOutline(corner, sink);
+  assert.equal(visited.filter((v) => v === 'close').length, 2);
 });
 
 test('the stroke eraser notices a fast crossing between two points', () => {

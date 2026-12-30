@@ -18,6 +18,8 @@ vuelva lenta.
 ## Qué hace
 
 - **Lápices:** hasta nueve lápices y subrayadores, cada uno con su color y su grosor.
+- **Mejor letra:** un modo opcional corrige el temblor de la mano mientras escribes y hace el trazo más
+  fino donde vas más rápido, como la tinta.
 - **Dos gomas:** una borra el trazo entero; la otra, redonda o cuadrada, solo por donde pasa.
 - **Fotos:** pega capturas y muévelas, recórtalas, gíralas, estíralas, refléjalas o bloquéalas para
   escribir encima.
@@ -26,6 +28,7 @@ vuelva lenta.
 - **Tema claro y oscuro.** La tinta se adapta: lo escrito en negro se ve blanco en el oscuro.
 - **Una barra que puedes mover** a donde quieras y un modo clase que deja solo la pizarra.
 - **Guardado automático**, deshacer y rehacer, copias de seguridad y papelera.
+- **Las tabletas ISKN Repaper** se encienden desde la app, y sus botones hacen lo que elijas.
 - En **español e inglés**.
 
 | Pizarras | Tema oscuro |
@@ -63,8 +66,9 @@ nueva. Tiza lo mira en GitHub al abrirse, y no hace ninguna otra conexión.
 Las pizarras se guardan en `~/Tiza`. Para hacer una copia de seguridad basta con copiar esa carpeta.
 
 Funciona con ratón y con cualquier tableta gráfica. Para la ISKN Repaper en Linux existe
-[repaper-linux](https://github.com/Guillermo-GJ/repaper-linux): en modo tableta, uno de sus botones
-pone y quita la goma y el otro deshace. Pulsa `?` dentro de una pizarra para ver los atajos.
+[repaper-linux](https://github.com/Guillermo-GJ/repaper-linux): descárgalo al lado de la carpeta de Tiza y
+aparecerá un botón para activar la tableta. Uno de los botones de la tableta pone y quita la goma y el
+otro deshace. Pulsa `?` dentro de una pizarra para ver los atajos.
 
 ## Más información
 

@@ -3,6 +3,7 @@ import { Editor } from './editor/editor.js';
 import { DEFAULT_PENS } from './editor/pens.js';
 import { reasonOf, setLanguage, systemLanguage, t } from './i18n.js';
 import { openLibrary } from './library.js';
+import './pen-pointer.js';
 import { toast, transition } from './ui.js';
 import { announceUpdate } from './updates.js';
 
@@ -15,9 +16,11 @@ const settings = {
   eraser: 'strokeEraser',
   eraserShape: 'circle',
   eraserRadius: 14,
+  improveWriting: false,
 };
 let editor = null;
 let settingsTimer = 0;
+let navigations = 0;
 
 function saveSettings() {
   clearTimeout(settingsTimer);
@@ -42,12 +45,15 @@ function changeLanguage(language) {
 
 /** Open a board, or the library when there is no id. */
 async function navigate(id, { replace = false } = {}) {
+  const turn = ++navigations;
+  const isOutdated = () => turn !== navigations; // another one started while this one was loading
   const url = id ? `#${id}` : '/';
   if (replace) history.replaceState(null, '', url);
   else if (location.hash !== (id ? url : '')) history.pushState(null, '', url);
 
   if (!id) {
     const content = await loadLibrary().catch((error) => error);
+    if (isOutdated()) return;
     return transition(() => {
       editor?.destroy();
       editor = null;
@@ -58,12 +64,14 @@ async function navigate(id, { replace = false } = {}) {
   try {
     board = await api.read(id);
   } catch (error) {
+    if (isOutdated()) return;
     await navigate(null, { replace: true });
     const missing = error.status === 404;
     return toast(
       missing ? t('library.missing') : t('library.openError', { reason: reasonOf(error) }),
     );
   }
+  if (isOutdated()) return;
   return transition(() => {
     editor?.destroy();
     editor = new Editor(root, board, {
@@ -87,6 +95,9 @@ window.tiza = {
     if (!editor || (await editor.saveEverything())) location.href = '/close';
   },
 };
+
+// With `tiza --record`.
+if (new URLSearchParams(location.search).has('record')) import('./recorder.js');
 
 Object.assign(settings, await api.settings().catch(() => ({})));
 if (!settings.pens?.length) settings.pens = DEFAULT_PENS;

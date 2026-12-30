@@ -3,6 +3,7 @@ import json
 import tempfile
 import threading
 import unittest
+from pathlib import Path
 from urllib.parse import quote
 
 from tiza.server import create_server
@@ -56,6 +57,16 @@ class ServerTest(unittest.TestCase):
         self.assertEqual((status, data), (200, PNG))
         self.assertEqual(response.getheader("Content-Type"), "image/png")
         self.assertEqual(self.request("POST", "/api/assets", b"<svg/>")[0], 400)
+
+    def test_recording(self):
+        self.assertEqual(self.request("POST", "/api/recording", {"samples": []})[0], 404)
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "strokes.jsonl"
+            self.server.RequestHandlerClass.recording = file
+            self.addCleanup(setattr, self.server.RequestHandlerClass, "recording", None)
+            for n in range(2):
+                self.assertEqual(self.request("POST", "/api/recording", {"n": n})[0], 200)
+            self.assertEqual(file.read_text("utf-8"), '{"n": 0}\n{"n": 1}\n')
 
     def test_other_websites_are_kept_out(self):
         boards = "/api/boards"

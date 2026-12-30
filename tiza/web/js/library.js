@@ -3,6 +3,7 @@ import { api, loadLibrary, thumbnailUrl } from './api.js';
 import { language, reasonOf, t } from './i18n.js';
 import { ICONS } from './icons.js';
 import { closePopover, dialog, field, h, iconButton, popover, toast } from './ui.js';
+import { tabletButton } from './tablet.js';
 import { updateButton } from './updates.js';
 
 const ALL = '';
@@ -88,6 +89,7 @@ export function openLibrary(root, options) {
         h('h1', {}, h('img', { src: 'icon.svg', alt: '' }), 'Tiza'),
         h('label', { class: 'search' }, h('span', { html: ICONS.search }), searchInput),
         updateButton(),
+        tabletButton(),
         languageButton,
         themeButton,
         iconButton('plus', t('board.new'), createBoard, { class: 'icon-button primary' }),

@@ -13,6 +13,7 @@ from pathlib import Path
 from . import __version__
 from .legacy import migrate
 from .server import WEB_ROOT, create_server
+from .tablet import Tablet
 from .updates import Updater
 
 DEFAULT_PORT = 8737
@@ -71,10 +72,10 @@ def install() -> int:
     return 0
 
 
-def start_server(root: Path, port: int, attempts: int, updater: Updater | None):
+def start_server(root: Path, port: int, attempts: int, **desktop):
     for candidate in range(port, port + attempts):
         try:
-            server = create_server(root, candidate, updater)
+            server = create_server(root, candidate, **desktop)
         except OSError as e:
             if e.errno != errno.EADDRINUSE:
                 raise
@@ -96,6 +97,12 @@ def main(argv=None) -> int:
     parser.add_argument(
         "--server-only", action="store_true", help="do not open a window; use it from a browser"
     )
+    parser.add_argument(
+        "--record",
+        type=Path,
+        metavar="DIR",
+        help="write how the pen moves to a folder, to study the handwriting (nothing is sent)",
+    )
     parser.add_argument("--install", action="store_true", help="add Tiza to the applications menu")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     args = parser.parse_args(argv)
@@ -104,10 +111,10 @@ def main(argv=None) -> int:
 
     root = args.data.expanduser()
 
-    def start(attempts: int = PORT_ATTEMPTS, updater: Updater | None = None):
+    def start(attempts: int = PORT_ATTEMPTS, **desktop):
         if root == DEFAULT_ROOT and (count := migrate(LEGACY_ROOT, root)):
             print(f"Imported {count} boards from {LEGACY_ROOT}, which was left untouched.")
-        return start_server(root, args.port, attempts, updater)
+        return start_server(root, args.port, attempts, **desktop)
 
     if args.server_only:
         server, url = start(attempts=1)
@@ -129,7 +136,19 @@ def main(argv=None) -> int:
             file=sys.stderr,
         )
         return 1
-    status, restart = run(lambda: start(updater=Updater()))
+    recording = args.record and args.record.expanduser().resolve()
+    if recording:
+        recording.mkdir(parents=True, exist_ok=True)
+        print(f"Recording to {recording}")
+    tablet = Tablet(log=recording and recording / "tablet.jsonl")
+
+    def start_desktop():
+        strokes = recording and recording / "strokes.jsonl"
+        server, url = start(updater=Updater(), tablet=tablet, recording=strokes)
+        return server, f"{url}?record" if recording else url
+
+    status, restart = run(start_desktop, tablet.use_screen)
+    tablet.close()
     if restart:
         os.execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])
     return status
