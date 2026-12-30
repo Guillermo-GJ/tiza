@@ -869,6 +869,26 @@ dialog[open] {
   animation: dialog-in 0.4s var(--spring);
 }
 
+/* On the way out it stays on top until it has faded, where the engine allows it. */
+dialog,
+dialog::backdrop {
+  transition:
+    opacity 0.16s var(--ease),
+    transform 0.16s var(--ease),
+    display 0.16s allow-discrete,
+    overlay 0.16s allow-discrete;
+}
+
+dialog:not([open]) {
+  opacity: 0;
+  transform: scale(0.96);
+  pointer-events: none;
+}
+
+dialog:not([open])::backdrop {
+  opacity: 0;
+}
+
 dialog::backdrop {
   background: rgb(18 17 15 / 0.42);
   animation: fade-in 0.2s;
@@ -1098,8 +1118,33 @@ h1 img {
 }
 
 .folder [aria-current] {
-  background: var(--hover);
+  position: relative;
+  isolation: isolate;
+  background: none;
   font-weight: 600;
+}
+
+/* The mark is apart from the button, so that it can slide from one folder to another. */
+.folder [aria-current]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--hover);
+}
+
+.folders > * {
+  position: relative;
+  z-index: 1;
+}
+
+.folders > :has(> [aria-current]) {
+  z-index: 0; /* the mark goes behind the names */
+}
+
+.folder.new {
+  animation: pop-in var(--spring-time) var(--spring);
 }
 
 .folder [aria-current] svg {
@@ -1199,6 +1244,12 @@ h1 img {
 .entering .card {
   animation: rise 0.5s var(--ease) both;
   animation-delay: calc(var(--index) * 28ms);
+}
+
+.card.flying {
+  position: fixed;
+  z-index: 5;
+  pointer-events: none;
 }
 
 .card.dragging {

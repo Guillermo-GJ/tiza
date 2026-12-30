@@ -180,6 +180,36 @@ test('the bar stays under the pointer while its buttons are pressed', async ({ b
   expect(await place()).not.toEqual(before);
 });
 
+test('a turn is animated, and ends up just like without animations', async ({ board, page }) => {
+  await board.open();
+  await board.copyScreenshot();
+  await page.keyboard.press('Control+v');
+  const rotate = page.locator('.selection-bar').getByRole('button', { name: 'Rotate' });
+  const painted = async () => {
+    await page.keyboard.press('Escape'); // without the frame
+    await page.waitForTimeout(500);
+    const picture = await page.evaluate(() =>
+      [...document.querySelectorAll('.editor canvas')].map((canvas) => canvas.toDataURL()),
+    );
+    await page.mouse.click(683, 384);
+    return picture;
+  };
+  await expect(rotate).toBeVisible();
+  await rotate.click();
+  const still = await painted();
+  await page.keyboard.press('Control+z');
+  await page.mouse.click(683, 384);
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(rotate).toBeVisible();
+  await rotate.click();
+  await page.waitForTimeout(60);
+  await page.keyboard.press('Control+z'); // halfway
+  await rotate.click();
+  expect(await painted()).toEqual(still);
+  expect((await board.items())[0].angle).toBeCloseTo(Math.PI / 2, 5);
+});
+
 test('copies, pastes, locks and picks writing on top of a picture', async ({ board, page }) => {
   await board.open();
   await board.copyScreenshot();
