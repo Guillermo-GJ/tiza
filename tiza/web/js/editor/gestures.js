@@ -14,9 +14,11 @@ import {
   touchesStroke,
 } from '../geometry.js';
 import { drawItem } from '../render.js';
+import { createSmoother } from '../smoothing.js';
 import { newId } from './ids.js';
 
 const SMOOTHING = 0.6; // 1 follows the pointer exactly; less removes the tremor of the hand
+const REACH = 18; // px of the stroke that count to improve each of its points
 
 function newStroke({ color, width, highlighter }, points, extra) {
   const stroke = { id: newId(), type: 'stroke', color, width, points, ...extra };
@@ -24,25 +26,54 @@ function newStroke({ color, width, highlighter }, points, extra) {
   return stroke;
 }
 
-export function penGesture(editor, start) {
-  const { canvas } = editor;
-  const stroke = newStroke(editor.pen, start.map(round));
+/** Follows the pointer closely: it only removes the noise. */
+function plainInk(start) {
+  const points = start.map(round);
   let [smoothX, smoothY] = start;
   const add = (x, y, minDistance) => {
-    const { points } = stroke;
-    const distance = Math.hypot(x - points.at(-2), y - points.at(-1)) * canvas.view.zoom;
+    const distance = Math.hypot(x - points.at(-2), y - points.at(-1));
     if (distance >= minDistance) points.push(round(x), round(y));
   };
   return {
-    move([x, y]) {
+    points: () => points,
+    move(x, y, pixel) {
       smoothX += (x - smoothX) * SMOOTHING;
       smoothY += (y - smoothY) * SMOOTHING;
-      add(smoothX, smoothY, 0.8);
+      add(smoothX, smoothY, 0.8 * pixel);
     },
+    end: (x, y, pixel) => add(x, y, 0.3 * pixel),
+  };
+}
+
+/** Corrects the handwriting on the way. */
+function improvedInk(start, pixel) {
+  const smoother = createSmoother(REACH * pixel);
+  let last = start;
+  const add = (x, y, minDistance) => {
+    if (Math.hypot(x - last[0], y - last[1]) < minDistance) return;
+    last = [x, y];
+    smoother.add(x, y);
+  };
+  smoother.add(...start);
+  return {
+    points: () => smoother.points.map(round),
+    move: (x, y) => add(x, y, 0.8 * pixel),
+    end: (x, y) => add(x, y, 0.3 * pixel),
+  };
+}
+
+export function penGesture(editor, start) {
+  const { canvas } = editor;
+  const pixel = 1 / canvas.view.zoom;
+  const ink = editor.settings.improveWriting ? improvedInk(start, pixel) : plainInk(start);
+  const stroke = newStroke(editor.pen, ink.points());
+  return {
+    move: ([x, y]) => ink.move(x, y, pixel),
     // A copy, because the cached path of an item assumes that it never changes.
-    draw: (ctx) => drawItem(ctx, { ...stroke }, { dark: editor.isDark }),
+    draw: (ctx) => drawItem(ctx, { ...stroke, points: ink.points() }, { dark: editor.isDark }),
     end([x, y]) {
-      add(x, y, 0.3);
+      ink.end(x, y, pixel);
+      stroke.points = ink.points();
       const before = editor.items;
       editor.items = [...before, stroke];
       canvas.drawOnTop(stroke);

@@ -6,8 +6,12 @@ import { h } from './ui.js';
 const html = document.documentElement;
 const element = h('div', { class: 'pen-pointer', 'aria-hidden': 'true' });
 
-/** What the tip draws on the board: its color, opacity and radius, or null if it does not draw. */
-export function setPenTip(tip) {
+/**
+ * What the tip does on the board: `tip` is the color, opacity and radius of what it draws, if it
+ * draws. With `hidden` nothing is shown there, because the tool already draws its own shape.
+ */
+export function setPenTip(tip, { hidden = false } = {}) {
+  element.classList.toggle('hidden-on-board', hidden);
   element.classList.toggle('tip', Boolean(tip));
   if (!tip) return;
   element.style.setProperty('--tip-color', tip.color);

@@ -31,6 +31,9 @@ export const ICONS = {
   partialEraser: icon(
     '<path d="m13.5 5 6 6-7.5 7.5H8L4.5 15a1.5 1.5 0 0 1 0-2.1L12 5a1 1 0 0 1 1.5 0Z"/><path d="m9 8.5 6.5 6.5M3 21h3m12 0h3"/><path d="M9.5 21h5" stroke-dasharray=".1 2.4"/>',
   ),
+  improve: icon(
+    '<path d="M3 17.5c2.5-7 5-7 5.5-2.5s2.5 4.5 4.5 0 3.5-3 4 0 1.5 2.5 3.5 1.5"/><path d="M17 3l.9 2.6 2.6.9-2.6.9L17 10l-.9-2.6-2.6-.9 2.6-.9Z" fill="currentColor" stroke-width="1"/>',
+  ),
   shapes: icon(
     '<rect x="3.5" y="3.5" width="10" height="10" rx="1"/><circle cx="15" cy="15" r="5.5"/>',
   ),

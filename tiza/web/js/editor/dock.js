@@ -36,6 +36,9 @@ export class Dock {
     this.shapeButton = tool('shapes', t('tool.shapes'), 'shape', (e) =>
       this.#openShapeMenu(e.currentTarget),
     );
+    this.improveButton = iconButton('improve', t('tool.improve'), () =>
+      editor.toggleImproveWriting(),
+    );
     const grip = h('div', { class: 'grip', title: t('tool.moveDock'), html: ICONS.grip });
     this.element = h(
       'div',
@@ -100,6 +103,7 @@ export class Dock {
     if (pens.length < MAX_PENS) {
       this.pens.append(iconButton('plus', t('tool.addPen'), () => this.#addPen()));
     }
+    this.pens.append(this.improveButton);
     this.position.apply(); // its size may have changed
   }
 
@@ -122,6 +126,7 @@ export class Dock {
       const pressed = editor.tool === 'pen' && editor.settings.pen === i;
       button.setAttribute('aria-pressed', String(pressed));
     });
+    this.improveButton.setAttribute('aria-pressed', String(editor.settings.improveWriting));
     this.shapeButton.innerHTML = ICONS[editor.tool === 'shape' ? editor.shape : 'shapes'];
     editor.input?.updateCursor();
   }

@@ -19,6 +19,11 @@ test('draws a pointer for pens, also above dialogs', async ({ board, page }) => 
   expect(await pointer.evaluate((e) => e.getBoundingClientRect().x)).toBe(400);
   await expect(page.locator('.live')).toHaveCSS('cursor', 'none');
 
+  // The eraser draws its own shape, so nothing else is shown over the board.
+  await page.keyboard.press('e');
+  await expect(pointer).toBeHidden();
+  await page.keyboard.press('e');
+
   // When the pen is lifted it stays, dimmed.
   await page.evaluate(() =>
     document.documentElement.dispatchEvent(new PointerEvent('pointerleave')),

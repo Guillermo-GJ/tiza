@@ -14,7 +14,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from .storage import BoardStore, Conflict, Invalid, NotFound, image_type
-from .tablet import ROTATIONS, Tablet, TabletError
+from .tablet import BUTTON_ACTIONS, DEFAULT_BUTTONS, ROTATIONS, Tablet, TabletError
 from .updates import LocalChanges, Offline, Updater
 
 WEB_ROOT = Path(__file__).resolve().parent / "web"
@@ -217,12 +217,18 @@ class Handler(BaseHTTPRequestHandler):
         self._json(self.tablet.state() if self.tablet else {"supported": False, "on": False})
 
     def _start_tablet(self):
-        rotation = self._json_body().get("rotation")
+        body = self._json_body()
+        rotation, buttons = body.get("rotation"), body.get("buttons", list(DEFAULT_BUTTONS))
         if not self.tablet:
             raise NotFound("tablet")
         if rotation not in ROTATIONS:
             raise Invalid("rotation")
-        self.tablet.start(rotation)
+        known = isinstance(buttons, list) and all(
+            isinstance(action, str) and action in BUTTON_ACTIONS for action in buttons
+        )
+        if not known or len(buttons) != len(DEFAULT_BUTTONS):
+            raise Invalid("buttons")
+        self.tablet.start(rotation, buttons)
         self._tablet()
 
     def _stop_tablet(self):

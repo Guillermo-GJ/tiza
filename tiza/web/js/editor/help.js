@@ -13,6 +13,7 @@ const shortcuts = () => [
   ['help.delete', t('key.delete')],
   ['help.clipboard', 'Ctrl+V', 'Ctrl+C', 'Ctrl+X'],
   ['help.text', 'T'],
+  ['help.improve', 'S'],
   ['help.pan', t('key.space'), t('key.wheel')],
   ['help.zoom', `Ctrl+${t('key.wheel')}`, '+', '-'],
   ['help.home', 'Ctrl+1'],
