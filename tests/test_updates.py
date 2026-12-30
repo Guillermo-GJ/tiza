@@ -33,7 +33,8 @@ class UpdatesTest(unittest.TestCase):
         self.git("init", "--quiet", "--initial-branch=main", self.origin)
         self.publish("1")
         self.git("clone", "--quiet", self.origin, self.copy)
-        self.updater = Updater(self.copy)
+        self.driver = self.folder / "driver"
+        self.updater = Updater(self.copy, self.driver)
 
     def git(self, *args):
         subprocess.run(["git", *map(str, args)], check=True, capture_output=True)
@@ -59,6 +60,19 @@ class UpdatesTest(unittest.TestCase):
             self.updater.apply()
         self.assertEqual((self.copy / "version").read_text("utf-8"), "mine")
 
+    def test_the_driver_is_updated_too(self):
+        self.git("clone", "--quiet", self.origin, self.driver)
+        self.publish("2")
+        self.updater.check()
+        self.updater.apply()
+        self.assertEqual((self.driver / "version").read_text("utf-8"), "2")
+        self.git("-C", self.driver, "reset", "--hard", "--quiet", "HEAD~1")
+        self.assertTrue(self.updater.check()["available"])  # only the driver is behind
+        (self.driver / "version").write_text("mine", "utf-8")
+        self.assertFalse(self.updater.check()["available"])  # it cannot be updated
+        self.updater.apply()
+        self.assertEqual((self.driver / "version").read_text("utf-8"), "mine")
+
     def test_offline(self):
         self.origin.rename(self.folder / "gone")
         with self.assertRaises(Offline):
@@ -66,10 +80,10 @@ class UpdatesTest(unittest.TestCase):
 
     def test_only_clones_are_updated(self):
         nothing = {"supported": False, "available": False}
-        self.assertEqual(Updater(self.folder).check(), nothing)
+        self.assertEqual(Updater(self.folder, self.driver).check(), nothing)
         inside = self.copy / "inside"  # like an environment in the folder of another project
         inside.mkdir()
-        self.assertEqual(Updater(inside).check(), nothing)
+        self.assertEqual(Updater(inside, self.driver).check(), nothing)
 
     def test_from_the_page(self):
         for updater, supported, status in ((self.updater, True, 200), (None, False, 404)):
