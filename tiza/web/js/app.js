@@ -4,7 +4,7 @@ import { DEFAULT_PENS } from './editor/pens.js';
 import { reasonOf, setLanguage, systemLanguage, t } from './i18n.js';
 import { openLibrary } from './library.js';
 import './pen-pointer.js';
-import { toast, transition } from './ui.js';
+import { growFrom, toast, transition } from './ui.js';
 import { announceUpdate } from './updates.js';
 
 const root = document.getElementById('app');
@@ -43,8 +43,8 @@ function changeLanguage(language) {
   saveSettings();
 }
 
-/** Open a board, or the library when there is no id. */
-async function navigate(id, { replace = false } = {}) {
+/** Open a board, growing out of the element `from`, or the library when there is no id. */
+async function navigate(id, { replace = false, from } = {}) {
   const turn = ++navigations;
   const isOutdated = () => turn !== navigations; // another one started while this one was loading
   const url = id ? `#${id}` : '/';
@@ -72,7 +72,7 @@ async function navigate(id, { replace = false } = {}) {
     );
   }
   if (isOutdated()) return;
-  return transition(() => {
+  return growFrom(from, () => {
     editor?.destroy();
     editor = new Editor(root, board, {
       settings,
