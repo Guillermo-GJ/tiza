@@ -169,6 +169,13 @@ svg {
   color: var(--danger);
 }
 
+.destructive,
+.destructive:hover {
+  background: var(--danger);
+  color: var(--panel);
+  font-weight: 600;
+}
+
 .note {
   margin: 0;
   color: var(--muted);
@@ -1157,8 +1164,21 @@ h1 img {
   min-width: 0;
 }
 
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 40px;
+  margin-bottom: 10px;
+}
+
+.heading .danger {
+  flex: none;
+}
+
 .library h2 {
-  margin: 4px 0 16px;
+  margin: 0;
   font-size: 18px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1251,6 +1271,9 @@ h1 img {
   width: 36px;
   height: 36px;
   padding: 7px;
+}
+
+.card > .icon-button:not([aria-expanded='true']) {
   color: var(--muted);
 }
 

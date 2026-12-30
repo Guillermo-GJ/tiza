@@ -23,14 +23,17 @@ import secrets
 import shutil
 import threading
 import time
+import zlib
 from pathlib import Path
 
 BOARD_ID = re.compile(r"^[a-z0-9]{12}$")
 ASSET_NAME = re.compile(r"^[0-9a-f]{64}\.(png|jpg|webp|gif)$")
+ASSET_IN_TEXT = re.compile(rb"[0-9a-f]{64}\.(?:png|jpg|webp|gif)")
 ID_ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789"  # no look-alike characters
 
 BACKUP_INTERVAL = 3600  # seconds
 MAX_BACKUPS = 20
+UNREADABLE = (OSError, EOFError, zlib.error)
 MAX_JOURNAL_SIZE = 4 * 1024 * 1024  # beyond this size it is folded into board.json
 
 
@@ -275,6 +278,46 @@ class BoardStore:
         with self._lock:
             os.replace(self._dir(board_id, self.trash), self.boards / board_id)
             return self._meta(self.boards / board_id)
+
+    def purge(self, board_id: str) -> list[str]:
+        """Delete a board of the trash forever. Returns the pictures that were deleted with it."""
+        with self._lock:
+            return self._purge([self._dir(board_id, self.trash)])
+
+    def empty_trash(self) -> list[str]:
+        with self._lock:
+            return self._purge([d for d in self.trash.iterdir() if BOARD_ID.match(d.name)])
+
+    def _purge(self, directories: list[Path]) -> list[str]:
+        try:
+            pictures = set().union(*map(self._pictures_in, directories))
+        except UNREADABLE:
+            pictures = set()
+        for directory in directories:
+            # Without it the board no longer exists, even if the power goes out halfway.
+            (directory / "meta.json").unlink(missing_ok=True)
+            shutil.rmtree(directory)
+        try:
+            for directory in (*self.boards.iterdir(), *self.trash.iterdir()):
+                if not pictures:
+                    break
+                pictures -= self._pictures_in(directory)
+        except UNREADABLE:
+            return []  # it could be using them
+        for name in pictures:
+            (self.assets / name).unlink(missing_ok=True)
+        return sorted(pictures)
+
+    @staticmethod
+    def _pictures_in(directory: Path) -> set[str]:
+        """Every picture that a board uses or has used, earlier versions included."""
+        names = set()
+        for path in directory.rglob("*.json*"):
+            data = path.read_bytes()
+            if path.suffix == ".gz":
+                data = gzip.decompress(data)
+            names.update(name.decode() for name in ASSET_IN_TEXT.findall(data))
+        return names
 
     # ------------------------------------------------------------------ folders
     def folders(self) -> list[str]:
