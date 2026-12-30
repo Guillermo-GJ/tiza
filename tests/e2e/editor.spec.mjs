@@ -356,3 +356,33 @@ test('records how the pen moves, as it is', async ({ board, page }) => {
   expect([pointer, tool, samples[0].slice(0, 2)]).toEqual(['mouse', 'Pen 1', [300, 300]]);
   expect(samples.at(-1)[2]).toBeGreaterThan(samples[0][2]);
 });
+
+test('screenshots adapt to the theme, unless told otherwise', async ({ board, page }) => {
+  /** Lightness of the board at a point of the screen, from 0 to 255. */
+  const lightnessAt = (x, y) =>
+    page.evaluate(
+      ([x, y]) => {
+        const canvas = document.querySelector('.editor canvas');
+        const [r, g, b] = canvas.getContext('2d').getImageData(x, y, 1, 1).data;
+        return (Math.max(r, g, b) + Math.min(r, g, b)) / 2;
+      },
+      [x, y],
+    );
+  const corner = [500, 280]; // of the picture, away from its text
+  await board.open();
+  await board.copyScreenshot();
+  await page.keyboard.press('Control+v');
+  await expect(page.locator('.selection-bar')).toBeVisible();
+  expect((await board.items())[0].tone).toBe('light');
+  expect(await lightnessAt(...corner)).toBeGreaterThan(200);
+
+  await board.button('Light or dark theme').click();
+  await expect.poll(() => lightnessAt(...corner)).toBeLessThan(70);
+  await board.button('Adapt its colors to the theme').click();
+  await expect.poll(() => lightnessAt(...corner)).toBeGreaterThan(200);
+  expect((await board.items())[0].tone).toBeUndefined();
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => lightnessAt(...corner)).toBeLessThan(70);
+  await board.button('Light or dark theme').click();
+  await expect.poll(() => lightnessAt(...corner)).toBeGreaterThan(200);
+});

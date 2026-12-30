@@ -37,6 +37,33 @@ export function transition(change) {
   return document.startViewTransition(change).updateCallbackDone;
 }
 
+const GROWING = { duration: 420, easing: 'cubic-bezier(0.2, 0, 0, 1)' };
+
+/**
+ * Run a change that fills the window with something that grows out of an element of the page.
+ *
+ * By default, the engine animates its width and height, and paints it again in every frame. Here
+ * it only moves and scales, which the graphics card does on its own.
+ */
+export function growFrom(element, change) {
+  if (!element || !document.startViewTransition || reducedMotion()) return transition(change);
+  const html = document.documentElement;
+  const { left, top, width } = element.getBoundingClientRect();
+  element.style.viewTransitionName = 'board';
+  html.dataset.transition = 'grow';
+  const animation = document.startViewTransition(change);
+  animation.ready
+    .then(() =>
+      html.animate(
+        { transform: [`translate(${left}px, ${top}px) scale(${width / innerWidth})`, 'none'] },
+        { ...GROWING, pseudoElement: '::view-transition-group(board)' },
+      ),
+    )
+    .catch(() => {}); // it was skipped, and the change is done anyway
+  animation.finished.finally(() => delete html.dataset.transition);
+  return animation.updateCallbackDone;
+}
+
 /** Play the exit animation of an element and then remove it. */
 function dismiss(element) {
   if (!element.isConnected || element.classList.contains('leaving')) return;

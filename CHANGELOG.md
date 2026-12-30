@@ -3,6 +3,17 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Screenshots of documents adapt to the theme: on the dark board they are shown with a dark background and
+  light text, and in the exports too. It can be changed for each picture.
+
+### Fixed
+
+- The animation of a board that opens was not smooth.
+
 ## [0.4.0] - 2026-12-30
 
 ### Added

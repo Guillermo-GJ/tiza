@@ -8,7 +8,7 @@
 // (the stroke being drawn, the selection, the eraser).
 import { boxOf, boxOfAll, changedItems, clamp, overlaps } from '../geometry.js';
 import { t } from '../i18n.js';
-import { drawBackground, drawItem, drawPageMarks, PAPER_COLOR } from '../render.js';
+import { drawBackground, drawItem, drawPageMarks, needsAdapting, PAPER_COLOR } from '../render.js';
 import { h } from '../ui.js';
 
 const MIN_ZOOM = 0.1;
@@ -17,7 +17,8 @@ const HOME = { x: -40, y: -80, zoom: 1 };
 const SLICE = 30000; // stroke points painted per frame
 const REPAINT_DELAY = 90; // ms without zooming before the sharp version starts
 
-function costOf(item) {
+function costOf(item, dark) {
+  if (item.type === 'image' && needsAdapting(item, dark)) return SLICE;
   if (item.type !== 'stroke') return 200;
   return (item.points.length / 2) * (item.widths ? 3 : 1); // outlines take longer to prepare
 }
@@ -192,7 +193,9 @@ export class BoardCanvas {
 
   #costOfBox(box) {
     let cost = 0;
-    for (const item of this.editor.items) if (overlaps(boxOf(item), box)) cost += costOf(item);
+    for (const item of this.editor.items) {
+      if (overlaps(boxOf(item), box)) cost += costOf(item, this.editor.isDark);
+    }
     return cost;
   }
 
@@ -295,7 +298,7 @@ export class BoardCanvas {
     }
     for (let cost = 0; job.next < job.queue.length && cost < SLICE; job.next++) {
       const item = job.queue[job.next];
-      cost += costOf(item);
+      cost += costOf(item, this.editor.isDark);
       this.#drawItemInto(job.ctx, item, job.view);
     }
     if (job.next < job.queue.length) return this.requestPaint();

@@ -270,8 +270,7 @@ export function openLibrary(root, options) {
           class: 'open',
           onclick() {
             if (inTrash) return restore(board);
-            sheet.style.viewTransitionName = 'board'; // the board grows out of its card
-            open(board.id);
+            open(board.id, { from: sheet });
           },
         },
         sheet,
