@@ -6,15 +6,16 @@
 //
 // There are two layers: `base` shows the snapshot and `live`, on top, what is moving right now
 // (the stroke being drawn, the selection, the eraser).
-import { boxOf, boxOfAll, changedItems, clamp, overlaps } from '../geometry.js';
+import { boxOf, boxOfAll, changedItems, clamp, overlaps, viewBetween } from '../geometry.js';
 import { t } from '../i18n.js';
 import { drawBackground, drawItem, drawPageMarks, needsAdapting, PAPER_COLOR } from '../render.js';
-import { h } from '../ui.js';
+import { h, reducedMotion } from '../ui.js';
 
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 8;
 const HOME = { x: -40, y: -80, zoom: 1 };
 const SLICE = 30000; // stroke points painted per frame
+const FLIGHT = 420; // ms to get to another view
 const REPAINT_DELAY = 90; // ms without zooming before the sharp version starts
 
 function costOf(item, dark) {
@@ -22,6 +23,8 @@ function costOf(item, dark) {
   if (item.type !== 'stroke') return 200;
   return (item.points.length / 2) * (item.widths ? 3 : 1); // outlines take longer to prepare
 }
+
+const isSameView = (a, b) => a.x === b.x && a.y === b.y && a.zoom === b.zoom;
 
 export class BoardCanvas {
   #viewKey;
@@ -32,6 +35,7 @@ export class BoardCanvas {
   #dirtyBoxes = [];
   #job = null; // snapshot being painted in slices
   #jobTimer = 0;
+  #flight = null; // { from, to, start }: the view is moving on its own
   #framePending = false;
   #liveFramePending = false;
 
@@ -92,19 +96,58 @@ export class BoardCanvas {
     return this.toBoard(this.width / 2, this.height / 2);
   }
 
-  #visibleBox() {
-    return [...this.toBoard(0, 0), ...this.toBoard(this.width, this.height)];
+  #visibleBox({ x, y, zoom } = this.view) {
+    return [x, y, x + this.width / zoom, y + this.height / zoom];
+  }
+
+  /** The closest view in whole pixels, so that moving can reuse what is already painted. */
+  #aligned({ x, y, zoom }) {
+    const scale = zoom * this.pixelRatio;
+    return { x: Math.round(x * scale) / scale, y: Math.round(y * scale) / scale, zoom };
   }
 
   setView(x, y, zoom) {
-    const zoomed = zoom !== this.view.zoom;
-    // Whole pixels, so that moving can reuse what is already painted.
-    const scale = zoom * this.pixelRatio;
-    this.view = { x: Math.round(x * scale) / scale, y: Math.round(y * scale) / scale, zoom };
+    this.stop();
+    this.#show(this.#aligned({ x, y, zoom }));
+  }
+
+  #show(view) {
+    const zoomed = view.zoom !== this.view.zoom;
+    this.view = view;
     localStorage.setItem(this.#viewKey, JSON.stringify(this.view));
     if (zoomed) this.editor.input.updateCursor();
     this.editor.text.place();
     this.requestPaint();
+  }
+
+  /** Move smoothly to another view. Anything else that moves the board takes over. */
+  #flyTo(x, y, zoom) {
+    this.stop();
+    const to = this.#aligned({ x, y, zoom });
+    if (reducedMotion() || document.hidden) return this.#show(to);
+    if (isSameView(this.view, to)) return;
+    const flight = { from: this.view, to, start: performance.now() };
+    this.#flight = flight;
+    // With a lot written, the destination is painted on the way.
+    if (this.#costOfBox(this.#visibleBox(to)) > SLICE) this.#startJob(to);
+    const step = (now) => {
+      if (this.#flight !== flight || this.editor.lifetime.signal.aborted) return;
+      const progress = clamp((now - flight.start) / FLIGHT, 0, 1);
+      if (progress === 1) {
+        this.#flight = null;
+        return this.#show(to);
+      }
+      const view = viewBetween(flight.from, to, 1 - (1 - progress) ** 4);
+      this.#show(view.zoom === this.view.zoom ? this.#aligned(view) : view);
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  /** Stay where the board is, if it was moving on its own. */
+  stop() {
+    if (this.#flight) this.requestPaint();
+    this.#flight = null;
   }
 
   panBy(dx, dy) {
@@ -121,21 +164,24 @@ export class BoardCanvas {
 
   /** Zoom to 100 %. If it already was, go to the start of the board. */
   goHome() {
-    if (this.view.zoom !== 1) return this.zoomBy(1 / this.view.zoom);
-    const box = this.editor.bounds();
-    if (box) this.setView(box[0] + HOME.x, box[1] + HOME.y, 1);
-    else this.setView(HOME.x, HOME.y, 1);
+    const { zoom } = this.#flight?.to ?? this.view;
+    if (zoom !== 1) {
+      const [x, y] = this.center();
+      return this.#flyTo(x - this.width / 2, y - this.height / 2, 1);
+    }
+    const [x, y] = this.editor.bounds() ?? [0, 0];
+    this.#flyTo(x + HOME.x, y + HOME.y, 1);
   }
 
   showEverything() {
     const box = this.editor.bounds();
-    if (!box) return this.setView(HOME.x, HOME.y, HOME.zoom);
+    if (!box) return this.#flyTo(HOME.x, HOME.y, HOME.zoom);
     const [x0, y0, x1, y1] = box;
     const fits = Math.min((this.width - 80) / (x1 - x0), (this.height - 200) / (y1 - y0));
     const zoom = clamp(fits, MIN_ZOOM, 1.5);
     const x = (x0 + x1) / 2 - this.width / 2 / zoom;
     const y = (y0 + y1) / 2 - (this.height - 40) / 2 / zoom;
-    this.setView(x, y, zoom);
+    this.#flyTo(x, y, zoom);
   }
 
   // ---------------------------------------------------------------- what has to be painted
@@ -272,14 +318,14 @@ export class BoardCanvas {
     if (dy) paintStrip(0, dy > 0 ? 0 : height + dy, width, dy > 0 ? dy : height);
   }
 
-  #startJob() {
-    const { editor, view } = this;
+  #startJob(view = this.view) {
+    const { editor } = this;
     if (editor.lifetime.signal.aborted) return;
     const canvas = document.createElement('canvas');
     canvas.width = this.#snapshot.width;
     canvas.height = this.#snapshot.height;
     const ctx = canvas.getContext('2d');
-    const box = this.#visibleBox();
+    const box = this.#visibleBox(view);
     this.#fillPaper(ctx, 0, 0, canvas.width, canvas.height);
     this.#toBoardSpace(ctx, view);
     drawBackground(ctx, editor.background, view.zoom, box, editor.isDark);
@@ -292,7 +338,8 @@ export class BoardCanvas {
 
   #continueJob() {
     const job = this.#job;
-    if (job.view !== this.view) {
+    const { to } = this.#flight ?? {};
+    if (!isSameView(job.view, to ?? this.view)) {
       this.#job = null;
       return;
     }
@@ -302,10 +349,13 @@ export class BoardCanvas {
       this.#drawItemInto(job.ctx, item, job.view);
     }
     if (job.next < job.queue.length) return this.requestPaint();
+    // Moving away from the destination, it covers the whole screen; moving closer, only at the end.
+    if (to?.zoom >= this.view.zoom) return;
 
-    const { editor, view } = this;
+    const { editor } = this;
+    const { view } = job;
     if (editor.pages) {
-      drawPageMarks(job.ctx, editor.pages, view.zoom, this.#visibleBox(), editor.isDark);
+      drawPageMarks(job.ctx, editor.pages, view.zoom, this.#visibleBox(view), editor.isDark);
     }
     this.#snapshot = job.canvas;
     this.#snapshotContext = job.ctx;
@@ -325,8 +375,9 @@ export class BoardCanvas {
       from.zoom !== view.zoom ||
       Math.abs(from.x - view.x) * view.zoom >= this.width ||
       Math.abs(from.y - view.y) * view.zoom >= this.height;
+    const isReady = from && this.#flight && isSameView(from, this.#flight.to); // before arriving
 
-    if (!this.#job && (this.#stale || farAway)) {
+    if (!this.#job && (this.#stale || (farAway && !isReady))) {
       const box = this.#visibleBox();
       const resized = this.#snapshot.width !== base.width || this.#snapshot.height !== base.height;
       if (resized || !from || this.#costOfBox(box) <= SLICE) {
@@ -337,12 +388,12 @@ export class BoardCanvas {
         this.#stale = false;
         this.#paintBox(box);
       } else if (this.#stale) {
-        this.#startJob();
+        this.#startJob(this.#flight?.to);
       } else {
         clearTimeout(this.#jobTimer);
-        this.#jobTimer = setTimeout(() => this.#startJob(), REPAINT_DELAY);
+        this.#jobTimer = setTimeout(() => this.#startJob(this.#flight?.to), REPAINT_DELAY);
       }
-    } else if (!this.#job) {
+    } else if (!this.#job && !isReady) {
       this.#shiftSnapshot();
     }
 

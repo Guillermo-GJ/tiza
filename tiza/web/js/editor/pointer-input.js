@@ -40,6 +40,7 @@ export class PointerInput {
     const { editor, surface } = this;
     const { canvas } = editor;
     canvas.focus();
+    canvas.stop();
     if (editor.text.isOpen) {
       editor.text.close();
       if (editor.tool === 'text') return;

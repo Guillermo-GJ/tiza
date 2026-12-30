@@ -3,7 +3,7 @@ import { boxOfAll } from '../geometry.js';
 import { t } from '../i18n.js';
 import { ICONS } from '../icons.js';
 import { tabletButton } from '../tablet.js';
-import { closePopover, h, iconButton, toast } from '../ui.js';
+import { closePopover, h, hop, iconButton, spread, toast } from '../ui.js';
 import { BoardCanvas } from './board-canvas.js';
 import { Clipboard } from './clipboard.js';
 import { Dock } from './dock.js';
@@ -111,8 +111,14 @@ export class Editor {
         iconButton('minus', t('editor.zoomOut'), () => this.canvas.zoomBy(1 / 1.25)),
         this.zoomLabel,
         iconButton('plus', t('editor.zoomIn'), () => this.canvas.zoomBy(1.25)),
-        iconButton('home', t('editor.home'), () => this.canvas.goHome()),
-        iconButton('fit', t('editor.fit'), () => this.canvas.showEverything()),
+        iconButton('home', t('editor.home'), (e) => {
+          hop(e.currentTarget.firstElementChild);
+          this.canvas.goHome();
+        }),
+        iconButton('fit', t('editor.fit'), (e) => {
+          spread(e.currentTarget.querySelector('path'));
+          this.canvas.showEverything();
+        }),
       ),
       iconButton('fullscreen', t('editor.show'), () => this.toggleTeachingMode(), {
         class: 'icon-button show-buttons',

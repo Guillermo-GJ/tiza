@@ -54,6 +54,25 @@ export function growFrom(element, { left, top, width }, behind) {
   ).finished;
 }
 
+function react(icon, keyframes) {
+  if (!reducedMotion()) icon.animate(keyframes, { duration: 450, easing: 'ease-out' });
+}
+
+/** The icon jumps when it is pressed. */
+export const hop = (icon) =>
+  react(icon, {
+    transform: ['none', 'translateY(-4px)', 'translateY(1px) scale(1.06, 0.92)', 'none'],
+    offset: [0, 0.35, 0.7, 1],
+  });
+
+/** A part of the icon shrinks and opens again when it is pressed. */
+export const spread = (part) =>
+  react(part, {
+    transform: ['none', 'scale(0.72)', 'scale(1.12)', 'none'],
+    offset: [0, 0.3, 0.7, 1],
+    transformOrigin: Array(4).fill('12px 12px'),
+  });
+
 /** Play the exit animation of an element and then remove it. */
 function dismiss(element) {
   if (!element.isConnected || element.classList.contains('leaving')) return;

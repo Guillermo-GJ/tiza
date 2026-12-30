@@ -168,6 +168,42 @@ test('the home button goes to 100 % and the other one shows everything', async (
   await expect(zoom).toHaveText('150 %');
 });
 
+test('the view travels to its place, and writing stops it', async ({ board, page }) => {
+  await board.open();
+  await board.drag([300, 300], [600, 300]);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const zoom = page.locator('.zoom-value');
+  const zoomsOf = (name) =>
+    page.evaluate(async (label) => {
+      const seen = new Set();
+      document.querySelector(`button[aria-label="${label}"]`).click();
+      for (const end = performance.now() + 700; performance.now() < end;) {
+        await new Promise(requestAnimationFrame);
+        seen.add(document.querySelector('.zoom-value').textContent);
+      }
+      return [...seen];
+    }, name);
+  const steps = await zoomsOf('Show everything');
+  expect(steps.length).toBeGreaterThan(4);
+  expect(steps.at(-1)).toBe('150 %');
+
+  // Twice in a row: to 100 % and then to the start, without waiting.
+  await page.keyboard.press('Control+1');
+  await page.keyboard.press('Control+1');
+  await expect(zoom).toHaveText('100 %');
+  const x = () =>
+    page.evaluate((id) => JSON.parse(localStorage.getItem(`tiza-view-${id}`)).x, board.id);
+  await expect.poll(x).toBeLessThan(300);
+
+  await page.keyboard.press('Control+0');
+  await page.mouse.move(500, 500);
+  await page.mouse.down();
+  const still = await x();
+  await page.waitForTimeout(500);
+  expect(await x()).toBe(still);
+  await page.mouse.up();
+});
+
 test('the dock can be moved, turns vertical on a side and goes back', async ({ board, page }) => {
   await board.open();
   const dock = page.locator('.dock');
