@@ -309,8 +309,8 @@ svg {
   opacity: 0.45;
 }
 
-/* On the board its own pointer is enough; elsewhere the arrow still helps, if there is one. */
-[data-pointer='pen'] .live {
+[data-pointer='pen'],
+[data-pointer='pen'] * {
   cursor: none !important;
 }
 
