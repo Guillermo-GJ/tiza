@@ -19,7 +19,7 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- The pointer was hard to see, and with a tablet it sometimes disappeared. Now it is bigger and Tiza draws
+- The pointer was hard to see, and with a tablet it sometimes disappeared or there were two. Now it is bigger and Tiza draws
   its own for pens.
 - Escape did not close the menu of a pen after moving its slider.
 - Going back right after opening Tiza could leave the board on screen.

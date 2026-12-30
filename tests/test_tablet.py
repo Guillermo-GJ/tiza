@@ -58,11 +58,12 @@ class TabletTest(unittest.TestCase):
         self.assertEqual(self.tablet.state(), expected)
         self.tablet.start(270)
         self.assertTrue(self.tablet.state()["on"])
+        self.tablet.use_screen("0.5,0,0.5,1")
         self.tablet.start(90, ["undo", "none"])  # turned: the first driver is replaced
         self.assertEqual(len(running_drivers()), 1)
         self.assertEqual(
             (self.driver / "options").read_text("utf-8"),
-            "--rotate 90 --button1 ctrl+z --button2 none",
+            "--rotate 90 --button1 ctrl+z --button2 none --screen 0.5,0,0.5,1",
         )
         self.tablet.stop()
         self.assertEqual(running_drivers(), [])

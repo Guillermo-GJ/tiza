@@ -57,6 +57,7 @@ class Tablet:
         self._lock = threading.Lock()
         self._process: subprocess.Popen | None = None
         self._closed = False
+        self._screen: str | None = None
 
     # ------------------------------------------------------------------ state
     def state(self) -> dict:
@@ -79,6 +80,10 @@ class Tablet:
         return False
 
     # ------------------------------------------------------------------ actions
+    def use_screen(self, screen: str | None) -> None:
+        """Part of the desktop for the tablet from the next start; None is the whole."""
+        self._screen = screen
+
     def start(self, rotation: int, buttons: Sequence[str] = DEFAULT_BUTTONS) -> None:
         """Start the driver, or start it again if it was already running."""
         with self._lock:
@@ -90,6 +95,8 @@ class Tablet:
             command = [sys.executable, "-u", "-m", "repaper", "tablet", "--rotate", str(rotation)]
             for number, action in enumerate(buttons, start=1):
                 command += [f"--button{number}", BUTTON_ACTIONS[action]]
+            if self._screen:
+                command += ["--screen", self._screen]
             if self.log:
                 command += ["--log", str(self.log)]
             self._process = subprocess.Popen(

@@ -147,7 +147,7 @@ def main(argv=None) -> int:
         server, url = start(updater=Updater(), tablet=tablet, recording=strokes)
         return server, f"{url}?record" if recording else url
 
-    status, restart = run(start_desktop)
+    status, restart = run(start_desktop, tablet.use_screen)
     tablet.close()
     if restart:
         os.execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])
