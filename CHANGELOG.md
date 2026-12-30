@@ -12,6 +12,9 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The pointer was hard to see, and with a tablet it sometimes disappeared. Now it has a ring around it and
+  Tiza draws its own for pens.
+- Going back right after opening Tiza could leave the board on screen.
 - The icon looked bigger than those of other apps in the dock, and too small inside the app.
 
 ## [0.3.0] - 2026-12-27

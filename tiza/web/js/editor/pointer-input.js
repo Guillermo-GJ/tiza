@@ -1,6 +1,7 @@
 // Mouse, pen and touch on the board.
 import { inkColor } from '../color.js';
 import { clamp } from '../geometry.js';
+import { setPenTip } from '../pen-pointer.js';
 import { eraserGesture, panGesture, penGesture, shapeGesture, textGesture } from './gestures.js';
 
 const LEFT = 0;
@@ -10,6 +11,7 @@ const PEN_ERASER = 5; // the other end of some pens
 
 const WHEEL_LINE = 32;
 const ZOOM_SPEED = 0.0022;
+const RING_RADIUS = 9;
 
 export class PointerInput {
   #fingers = new Map();
@@ -167,6 +169,7 @@ export class PointerInput {
     else if (editor.isErasing) cursor = 'none';
     else if (editor.tool === 'pen') cursor = this.#penCursor();
     this.surface.style.cursor = cursor;
+    setPenTip(editor.tool === 'pen' && !editor.isPanning ? this.#penTip() : null);
   }
 
   #selectCursor() {
@@ -175,17 +178,30 @@ export class PointerInput {
     return editor.selection.cursorAt(editor.canvas.toBoard(...editor.pointer));
   }
 
-  /** A dot with the color and the width of the pen. */
-  #penCursor() {
+  #penTip() {
     const { pen, isDark, canvas } = this.editor;
-    const radius = clamp((pen.width * canvas.view.zoom) / 2, 2.5, 30);
-    const size = Math.ceil(radius + 2) * 2;
+    return {
+      radius: clamp((pen.width * canvas.view.zoom) / 2, 2.5, 30),
+      color: pen.highlighter ? pen.color : inkColor(pen.color, isDark),
+      opacity: pen.highlighter ? 0.5 : 1,
+    };
+  }
+
+  /** A dot with the color and the width of the pen, in a ring that makes it easy to find. */
+  #penCursor() {
+    const { radius, color, opacity } = this.#penTip();
+    const [ink, halo] = this.editor.isDark ? ['#fff', '#000'] : ['#000', '#fff'];
+    const ring = Math.max(radius + 3, RING_RADIUS);
+    const size = Math.ceil(ring + 2) * 2;
     const center = size / 2;
-    const fill = pen.highlighter ? pen.color : inkColor(pen.color, isDark);
+    const circle = (r, attributes) =>
+      `<circle cx="${center}" cy="${center}" r="${r}" ${attributes}/>`;
     const svg =
       `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">` +
-      `<circle cx="${center}" cy="${center}" r="${radius}" fill="${fill}"` +
-      ` fill-opacity="${pen.highlighter ? 0.5 : 1}" stroke="${isDark ? '#000' : '#fff'}"/></svg>`;
+      circle(ring, `fill="none" stroke="${halo}" stroke-opacity=".7" stroke-width="3"`) +
+      circle(ring, `fill="none" stroke="${ink}" stroke-opacity=".55" stroke-width="1.2"`) +
+      circle(radius, `fill="${color}" fill-opacity="${opacity}" stroke="${halo}"`) +
+      '</svg>';
     const url = `data:image/svg+xml,${encodeURIComponent(svg)}`;
     return `url("${url}") ${center} ${center}, crosshair`;
   }
