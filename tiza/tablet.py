@@ -49,17 +49,22 @@ class Tablet:
         self,
         folder: Path = DRIVER,
         usb: Path = Path("/sys/bus/usb/devices"),
+        log: Path | None = None,
     ):
         self.folder = folder
         self.usb = usb
+        self.log = log  # where the driver writes what the pen does
         self._lock = threading.Lock()
         self._process: subprocess.Popen | None = None
+        self._closed = False
 
     # ------------------------------------------------------------------ state
     def state(self) -> dict:
         """It is offered to those who have the driver or the tablet."""
-        supported = sys.platform.startswith("linux") and (self._has_driver() or self._plugged())
-        return {"supported": supported, "on": supported and bool(running_drivers())}
+        plugged = self._plugged()
+        supported = sys.platform.startswith("linux") and (self._has_driver() or plugged)
+        on = supported and bool(running_drivers())
+        return {"supported": supported, "plugged": plugged, "on": on}
 
     def _has_driver(self) -> bool:
         return (self.folder / "repaper" / "tablet.py").is_file() or bool(find_spec("repaper"))
@@ -85,6 +90,8 @@ class Tablet:
             command = [sys.executable, "-u", "-m", "repaper", "tablet", "--rotate", str(rotation)]
             for number, action in enumerate(buttons, start=1):
                 command += [f"--button{number}", BUTTON_ACTIONS[action]]
+            if self.log:
+                command += ["--log", str(self.log)]
             self._process = subprocess.Popen(
                 command,
                 cwd=self.folder if self.folder.is_dir() else None,
@@ -93,6 +100,8 @@ class Tablet:
                 stderr=subprocess.STDOUT,
                 text=True,
             )
+            if self._closed:  # while it was being started
+                self._stop([self._process.pid])
             self._wait_until_ready(self._process)
 
     def _wait_until_ready(self, process: subprocess.Popen) -> None:
@@ -126,10 +135,10 @@ class Tablet:
             self._stop(running_drivers())
 
     def close(self) -> None:
-        """Stop only the driver started from here."""
-        with self._lock:
-            if self._process and self._process.poll() is None:
-                self._stop([self._process.pid])
+        """Stop only the driver started from here, without waiting for it to start."""
+        self._closed = True
+        if self._process and self._process.poll() is None:
+            self._stop([self._process.pid])
 
     @staticmethod
     def _stop(drivers: list[int]) -> None:

@@ -62,6 +62,7 @@ export const api = {
   tablet: () => request('GET', '/api/tablet'),
   startTablet: (options) => request('POST', '/api/tablet', options),
   stopTablet: () => request('DELETE', '/api/tablet'),
+  record: (stroke) => request('POST', '/api/recording', stroke),
 };
 
 export const assetUrl = (name) => `/assets/${name}`;

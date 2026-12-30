@@ -42,6 +42,7 @@ class Handler(BaseHTTPRequestHandler):
     # Only with the desktop window: it can restart itself, and it is on the same computer.
     updater: Updater | None
     tablet: Tablet | None
+    recording: Path | None  # where the page writes how the pen moves, to study it
 
     def log_message(self, *args):
         pass
@@ -214,7 +215,7 @@ class Handler(BaseHTTPRequestHandler):
         self._json({"ok": True})
 
     def _tablet(self):
-        self._json(self.tablet.state() if self.tablet else {"supported": False, "on": False})
+        self._json(self.tablet.state() if self.tablet else {"supported": False})
 
     def _start_tablet(self):
         body = self._json_body()
@@ -236,6 +237,14 @@ class Handler(BaseHTTPRequestHandler):
             raise NotFound("tablet")
         self.tablet.stop()
         self._tablet()
+
+    def _record(self):
+        if not self.recording:
+            raise NotFound("recording")
+        line = json.dumps(self._json_body())
+        with self.recording.open("a", encoding="utf-8") as file:
+            file.write(line + "\n")
+        self._json({"ok": True})
 
 
 _BOARD = r"/api/boards/([a-z0-9]+)"
@@ -264,6 +273,7 @@ ROUTES = [
     ("GET", "/api/tablet", Handler._tablet),
     ("POST", "/api/tablet", Handler._start_tablet),
     ("DELETE", "/api/tablet", Handler._stop_tablet),
+    ("POST", "/api/recording", Handler._record),
 ]
 
 
@@ -272,8 +282,17 @@ class Server(ThreadingHTTPServer):
 
 
 def create_server(
-    root: str | Path, port: int, updater: Updater | None = None, tablet: Tablet | None = None
+    root: str | Path,
+    port: int,
+    updater: Updater | None = None,
+    tablet: Tablet | None = None,
+    recording: Path | None = None,
 ) -> Server:
-    attributes = {"store": BoardStore(root), "updater": updater, "tablet": tablet}
+    attributes = {
+        "store": BoardStore(root),
+        "updater": updater,
+        "tablet": tablet,
+        "recording": recording,
+    }
     handler = type("BoundHandler", (Handler,), attributes)
     return Server(("127.0.0.1", port), handler)

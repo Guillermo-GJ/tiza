@@ -11,7 +11,7 @@ const PEN_ERASER = 5; // the other end of some pens
 
 const WHEEL_LINE = 32;
 const ZOOM_SPEED = 0.0022;
-const RING_RADIUS = 9;
+const MIN_CURSOR_RADIUS = 4;
 
 export class PointerInput {
   #fingers = new Map();
@@ -188,20 +188,20 @@ export class PointerInput {
     };
   }
 
-  /** A dot with the color and the width of the pen, in a ring that makes it easy to find. */
+  /** A dot with the color of the pen and its width, unless it would be too small to see. */
   #penCursor() {
     const { radius, color, opacity } = this.#penTip();
-    const [ink, halo] = this.editor.isDark ? ['#fff', '#000'] : ['#000', '#fff'];
-    const ring = Math.max(radius + 3, RING_RADIUS);
-    const size = Math.ceil(ring + 2) * 2;
+    const visible = Math.max(radius, MIN_CURSOR_RADIUS);
+    const size = Math.ceil(visible + 3) * 2;
     const center = size / 2;
+    const [ink, halo] = this.editor.isDark ? ['#fff', '#000'] : ['#000', '#fff'];
     const circle = (r, attributes) =>
       `<circle cx="${center}" cy="${center}" r="${r}" ${attributes}/>`;
     const svg =
       `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">` +
-      circle(ring, `fill="none" stroke="${halo}" stroke-opacity=".7" stroke-width="3"`) +
-      circle(ring, `fill="none" stroke="${ink}" stroke-opacity=".55" stroke-width="1.2"`) +
-      circle(radius, `fill="${color}" fill-opacity="${opacity}" stroke="${halo}"`) +
+      circle(visible + 1.8, `fill="none" stroke="${ink}" stroke-opacity=".35"`) +
+      circle(visible, `fill="${color}" fill-opacity="${opacity}"`) +
+      circle(visible + 0.7, `fill="none" stroke="${halo}" stroke-width="1.4"`) +
       '</svg>';
     const url = `data:image/svg+xml,${encodeURIComponent(svg)}`;
     return `url("${url}") ${center} ${center}, crosshair`;

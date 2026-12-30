@@ -325,3 +325,34 @@ test('improves the handwriting while writing', async ({ board, page }) => {
   await page.keyboard.press('s');
   await expect(board.button('Improve my handwriting')).toHaveAttribute('aria-pressed', 'false');
 });
+
+test('chooses the width of a pen with one click', async ({ board, page }) => {
+  await board.open();
+  await board.button('Pen 1').click(); // already in use: it opens its menu
+  await board.button('Width 5 of 5').click();
+  await expect(board.button('Width 5 of 5')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await board.drag([300, 300], [600, 300]);
+  const [stroke] = await board.items();
+  expect(stroke.width).toBe(14);
+  await board.button('Pen 1').click();
+  await board.button('Reset the width').click();
+  await expect(board.button('Width 2 of 5')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('records how the pen moves, as it is', async ({ board, page }) => {
+  const recorded = [];
+  await page.route('**/api/recording', (route) => {
+    recorded.push(route.request().postDataJSON());
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.goto('/?record');
+  await expect(page.getByText('Recording how you write')).toBeVisible();
+  await page.getByRole('button', { name: 'New board' }).first().click();
+  await expect(page.locator('.editor')).toBeVisible();
+  await board.drag([300, 300], [600, 300]);
+  await expect.poll(() => recorded.length).toBe(1);
+  const [{ pointer, tool, samples }] = recorded;
+  expect([pointer, tool, samples[0].slice(0, 2)]).toEqual(['mouse', 'Pen 1', [300, 300]]);
+  expect(samples.at(-1)[2]).toBeGreaterThan(samples[0][2]);
+});

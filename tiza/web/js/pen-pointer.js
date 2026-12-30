@@ -1,6 +1,6 @@
 // Pointer of the pen. Wayland gives tablets a pointer of their own, which disappears when the pen
-// is lifted and that some programs never show, so Tiza draws it: a ring that is easy to follow
-// without looking at the hand and that waits, dimmed, where the pen was last seen.
+// is lifted and that some programs never show, so Tiza draws it: a dot like the tip, big
+// enough to follow it without looking at the hand, that waits dimmed where it was last seen.
 import { h } from './ui.js';
 
 const html = document.documentElement;

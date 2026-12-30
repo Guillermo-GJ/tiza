@@ -13,11 +13,15 @@ follows [Semantic Versioning](https://semver.org/).
 - A mode that improves the handwriting while writing and makes the strokes thinner where the pen goes
   faster, like ink.
 - Updating Tiza also updates repaper-linux.
+- The tablet is turned on by itself when Tiza opens or when it is plugged in, unless that is turned off.
+- Five widths to choose with one click for each pen.
+- `--record DIR` writes how the pen moves to a folder, to study the handwriting.
 
 ### Fixed
 
-- The pointer was hard to see, and with a tablet it sometimes disappeared. Now it has a ring around it and
-  Tiza draws its own for pens.
+- The pointer was hard to see, and with a tablet it sometimes disappeared. Now it is bigger and Tiza draws
+  its own for pens.
+- Escape did not close the menu of a pen after moving its slider.
 - Going back right after opening Tiza could leave the board on screen.
 - The icon looked bigger than those of other apps in the dock, and too small inside the app.
 

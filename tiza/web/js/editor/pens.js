@@ -18,6 +18,10 @@ export const MAX_PENS = 9;
 
 export const defaultWidth = (pen) => (pen.highlighter ? 18 : 2.5);
 
+/** Widths to choose with one click, from the thinnest. They include the default ones. */
+export const widthLevels = (pen) =>
+  pen.highlighter ? [8, 12, 18, 26, 36] : [1.2, 2.5, 4.5, 8, 14];
+
 export const DEFAULT_PENS = [
   { color: '#1b1f24', width: 2.5 },
   { color: '#1d4fd7', width: 2.5 },

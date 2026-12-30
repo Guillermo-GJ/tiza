@@ -96,6 +96,9 @@ window.tiza = {
   },
 };
 
+// With `tiza --record`.
+if (new URLSearchParams(location.search).has('record')) import('./recorder.js');
+
 Object.assign(settings, await api.settings().catch(() => ({})));
 if (!settings.pens?.length) settings.pens = DEFAULT_PENS;
 if (settings.theme) html.dataset.theme = settings.theme;

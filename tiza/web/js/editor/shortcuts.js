@@ -73,6 +73,10 @@ export function bindShortcuts(editor) {
   }
 
   editor.listen(document, 'keydown', (e) => {
+    if (e.key === 'Escape' && e.target.closest?.('.popover')) {
+      closePopover();
+      return canvas.focus();
+    }
     if (e.target.closest?.('input, textarea, dialog')) return;
     if (document.querySelector('dialog[open]')) return;
     const key = e.key.toLowerCase();
