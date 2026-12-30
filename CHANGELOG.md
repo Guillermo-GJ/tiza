@@ -14,6 +14,7 @@ follows [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - The animation of a board that opens was not smooth.
+- The actions of the selection moved away when rotating it, so it was hard to rotate it again.
 
 ## [0.4.0] - 2026-12-30
 

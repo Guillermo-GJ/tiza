@@ -24,6 +24,7 @@ import { newId } from './ids.js';
 import { PALETTE } from './pens.js';
 
 const HANDLE_REACH = 13; // px
+const BAR_REACH = 80; // px
 const MIN_CROP = 0.02;
 const DUPLICATE_OFFSET = 24;
 
@@ -45,6 +46,7 @@ export class Selection {
   #ids = new Set();
   #cache = {};
   #barKey = '';
+  #steady = null; // { ids, view, kind } for which the bar stays where it is
 
   constructor(editor) {
     this.editor = editor;
@@ -56,6 +58,11 @@ export class Selection {
       'aria-label': t('selection.toolbar'),
       hidden: true,
     });
+    // Pressing a button twice should not need chasing it, even if the selection changes its shape.
+    editor.listen(this.bar, 'click', () => {
+      this.#steady = { ids: this.#ids, view: editor.canvas.view, kind: this.#kind };
+    });
+    editor.listen(editor.canvas.live, 'pointermove', (e) => this.#releaseBar(e));
   }
 
   // ---------------------------------------------------------------- contents
@@ -531,6 +538,20 @@ export class Selection {
   }
 
   // ---------------------------------------------------------------- floating bar
+  get #kind() {
+    return this.crop ? 'crop' : this.isLocked ? 'locked' : 'normal';
+  }
+
+  /** Let the bar go back next to the selection once the pointer has moved away from it. */
+  #releaseBar({ clientX, clientY }) {
+    if (!this.#steady) return;
+    const { left, top, right, bottom } = this.bar.getBoundingClientRect();
+    const away = [clientX - clamp(clientX, left, right), clientY - clamp(clientY, top, bottom)];
+    if (Math.hypot(...away) < BAR_REACH) return;
+    this.#steady = null;
+    this.editor.canvas.requestLivePaint();
+  }
+
   /** Show the bar next to the selection, with the actions that make sense for it. */
   placeBar() {
     const { editor, bar } = this;
@@ -538,10 +559,11 @@ export class Selection {
     bar.hidden = !visible;
     if (!visible) {
       this.#barKey = '';
+      this.#steady = null;
       return;
     }
     const { items } = this;
-    const kind = this.crop ? 'crop' : this.isLocked ? 'locked' : 'normal';
+    const kind = this.#kind;
     const isImage = items.length === 1 && items[0].type === 'image';
     const hasInk = items.some((item) => item.type !== 'image');
     const hasImages = items.some((item) => item.type === 'image');
@@ -551,6 +573,10 @@ export class Selection {
       this.#barKey = key;
       bar.replaceChildren(...this.#barButtons(kind, { isImage, hasInk, hasImages, adapts }));
     }
+    const steady = this.#steady;
+    if (steady?.ids === this.#ids && steady.view === editor.canvas.view && steady.kind === kind)
+      return;
+    this.#steady = null;
 
     const PADDING = 10;
     const outline = this.crop
