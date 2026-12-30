@@ -16,6 +16,7 @@ const settings = {
   eraser: 'strokeEraser',
   eraserShape: 'circle',
   eraserRadius: 14,
+  improveWriting: false,
 };
 let editor = null;
 let settingsTimer = 0;

@@ -13,6 +13,7 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Sequence
 from importlib.util import find_spec
 from pathlib import Path
 
@@ -20,6 +21,19 @@ from .updates import PROJECT
 
 VENDOR = "2c87"  # USB identifier of ISKN
 ROTATIONS = (0, 90, 180, 270)
+# What the buttons of the tablet can do, and the shortcut of the interface that does it.
+BUTTON_ACTIONS = {
+    "eraser": "f9",
+    "undo": "ctrl+z",
+    "redo": "ctrl+shift+z",
+    "partialEraser": "shift+e",
+    "select": "v",
+    "pan": "h",
+    "improve": "s",
+    "teach": "f",
+    "none": "none",
+}
+DEFAULT_BUTTONS = ("eraser", "undo")
 READY = "now a graphics tablet"  # what the driver prints when it starts working
 NO_PERMISSION = 2  # its exit status when the udev rule is missing
 START_TIMEOUT = 20  # seconds; just plugged in, the tablet may take a while to answer
@@ -60,7 +74,7 @@ class Tablet:
         return False
 
     # ------------------------------------------------------------------ actions
-    def start(self, rotation: int) -> None:
+    def start(self, rotation: int, buttons: Sequence[str] = DEFAULT_BUTTONS) -> None:
         """Start the driver, or start it again if it was already running."""
         with self._lock:
             if not self._has_driver():
@@ -69,6 +83,8 @@ class Tablet:
                 raise TabletError("unplugged")
             self._stop(running_drivers())
             command = [sys.executable, "-u", "-m", "repaper", "tablet", "--rotate", str(rotation)]
+            for number, action in enumerate(buttons, start=1):
+                command += [f"--button{number}", BUTTON_ACTIONS[action]]
             self._process = subprocess.Popen(
                 command,
                 cwd=self.folder if self.folder.is_dir() else None,

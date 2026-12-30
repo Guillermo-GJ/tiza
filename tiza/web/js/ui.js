@@ -204,6 +204,16 @@ export function segmented(label, options, value, onChange, { icons } = {}) {
 export const field = (label, control) =>
   h('div', { class: 'field' }, h('span', { class: 'field-label' }, label), control);
 
+/** Drop-down list. Options are [value, label]. */
+export const select = (label, options, value, onChange) =>
+  h(
+    'select',
+    { 'aria-label': label, onchange: (e) => onChange(e.target.value) },
+    options.map(([optionValue, text]) =>
+      h('option', { value: optionValue, selected: optionValue === value }, text),
+    ),
+  );
+
 export const checkbox = (label, checked, onChange) =>
   h(
     'label',

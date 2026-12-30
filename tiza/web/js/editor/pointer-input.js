@@ -169,7 +169,8 @@ export class PointerInput {
     else if (editor.isErasing) cursor = 'none';
     else if (editor.tool === 'pen') cursor = this.#penCursor();
     this.surface.style.cursor = cursor;
-    setPenTip(editor.tool === 'pen' && !editor.isPanning ? this.#penTip() : null);
+    const writes = editor.tool === 'pen' && !editor.isPanning;
+    setPenTip(writes ? this.#penTip() : null, { hidden: editor.isErasing && !editor.isPanning });
   }
 
   #selectCursor() {

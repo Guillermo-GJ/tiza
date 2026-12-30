@@ -60,7 +60,7 @@ export const api = {
   checkUpdate: () => request('GET', '/api/update'),
   applyUpdate: () => request('POST', '/api/update'),
   tablet: () => request('GET', '/api/tablet'),
-  startTablet: (rotation) => request('POST', '/api/tablet', { rotation }),
+  startTablet: (options) => request('POST', '/api/tablet', options),
   stopTablet: () => request('DELETE', '/api/tablet'),
 };
 

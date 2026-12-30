@@ -16,8 +16,8 @@ from tiza.tablet import Tablet, TabletError, running_drivers
 # Stands in for repaper-linux: prints the same and stays running.
 WORKING = """
 import sys, time
-print("Tablet 'Slate' is now a graphics tablet (turned " + sys.argv[-1] + ").")
-open("rotation", "w").write(sys.argv[-1])
+print("Tablet 'Slate' is now a graphics tablet (turned " + sys.argv[3] + ").")
+open("options", "w").write(" ".join(sys.argv[2:]))
 time.sleep(60)
 """
 
@@ -57,9 +57,12 @@ class TabletTest(unittest.TestCase):
         self.assertEqual(self.tablet.state(), {"supported": True, "on": False})
         self.tablet.start(270)
         self.assertTrue(self.tablet.state()["on"])
-        self.tablet.start(90)  # turned: the first driver is replaced
+        self.tablet.start(90, ["undo", "none"])  # turned: the first driver is replaced
         self.assertEqual(len(running_drivers()), 1)
-        self.assertEqual((self.driver / "rotation").read_text("utf-8"), "90")
+        self.assertEqual(
+            (self.driver / "options").read_text("utf-8"),
+            "--rotate 90 --button1 ctrl+z --button2 none",
+        )
         self.tablet.stop()
         self.assertEqual(running_drivers(), [])
 
@@ -112,6 +115,8 @@ class TabletTest(unittest.TestCase):
 
         self.assertEqual(request("GET"), (200, {"supported": True, "on": False}))
         self.assertEqual(request("POST", {"rotation": 45})[0], 400)
+        for buttons in (["undo"], ["undo", "ctrl+q"], "undo", [1, 2]):
+            self.assertEqual(request("POST", {"rotation": 0, "buttons": buttons})[0], 400)
         self.assertEqual(request("POST", {"rotation": 0}), (503, {"error": "unplugged"}))
         self.plug()
         self.assertEqual(request("POST", {"rotation": 0}), (200, {"supported": True, "on": True}))

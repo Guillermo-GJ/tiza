@@ -295,3 +295,26 @@ test('stays fast with 20,000 strokes', async ({ board, page }) => {
   expect(frames[Math.floor(frames.length / 2)]).toBeLessThan(34);
   expect((await saving).postData().length).toBeLessThan(5000); // only the new stroke is sent
 });
+
+test('improves the handwriting while writing', async ({ board, page }) => {
+  await board.open();
+  const zigzag = Array.from({ length: 40 }, (_, i) => [300 + i * 8, 300 + (i % 2 ? 3 : -3)]);
+  const roughness = ({ points }) => {
+    const ys = points.filter((_, i) => i % 2).slice(4, -4);
+    return Math.max(...ys) - Math.min(...ys);
+  };
+  const write = async (offset) => {
+    await page.mouse.move(300, 300 + offset);
+    await page.mouse.down();
+    for (const [x, y] of zigzag) await page.mouse.move(x, y + offset);
+    await page.mouse.up();
+  };
+  await write(0);
+  await board.button('Improve my handwriting').click();
+  await expect(board.button('Improve my handwriting')).toHaveAttribute('aria-pressed', 'true');
+  await write(120);
+  const [plain, improved] = await board.items();
+  expect(roughness(improved)).toBeLessThan(roughness(plain) / 2);
+  await page.keyboard.press('s');
+  await expect(board.button('Improve my handwriting')).toHaveAttribute('aria-pressed', 'false');
+});
