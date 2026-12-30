@@ -1,5 +1,6 @@
 // Home screen: every board, organized in folders.
 import { api, loadLibrary, thumbnailUrl } from './api.js';
+import { forgetPictures } from './editor/clipboard.js';
 import { language, reasonOf, t } from './i18n.js';
 import { ICONS } from './icons.js';
 import { closePopover, dialog, field, h, iconButton, popover, toast } from './ui.js';
@@ -39,6 +40,15 @@ async function askName(title, label, value, confirm) {
   return (await answer) === 'ok' ? input.value.trim() || null : null;
 }
 
+/** Ask before deleting something for good. The safe answer goes first, so Enter does not delete. */
+async function confirmPurge(title, text, confirm) {
+  const answer = await dialog(title, h('p', {}, text), [
+    [t('action.cancel'), ''],
+    [confirm, 'ok', 'destructive'],
+  ]);
+  return answer === 'ok';
+}
+
 export function openLibrary(root, options) {
   const { content, open, toggleTheme, changeLanguage } = options;
   let library = { boards: [], folders: [], trash: [] };
@@ -49,6 +59,11 @@ export function openLibrary(root, options) {
   document.title = 'Tiza';
   const grid = h('div', { class: 'cards' });
   const heading = h('h2');
+  const emptyButton = h(
+    'button',
+    { type: 'button', class: 'danger', onclick: emptyTrash },
+    t('trash.empty'),
+  );
   const sidebar = h('nav', { class: 'folders', 'aria-label': t('library.folders') });
   const themeButton = iconButton(isDark() ? 'sun' : 'moon', t('theme.toggle'), () =>
     toggleTheme(() => {
@@ -95,7 +110,7 @@ export function openLibrary(root, options) {
         iconButton('plus', t('board.new'), createBoard, { class: 'icon-button primary' }),
       ),
       sidebar,
-      h('main', {}, heading, grid),
+      h('main', {}, h('div', { class: 'heading' }, heading, emptyButton), grid),
     ),
   );
 
@@ -152,6 +167,7 @@ export function openLibrary(root, options) {
     const inTrash = current === TRASH;
     heading.textContent =
       { [ALL]: t('library.all'), [TRASH]: t('library.trash') }[current] ?? current;
+    emptyButton.hidden = !inTrash;
     const visible = (inTrash ? trash : boards).filter(
       (board) =>
         (inTrash || current === ALL || board.folder === current) &&
@@ -277,10 +293,9 @@ export function openLibrary(root, options) {
         h('span', { class: 'title' }, board.name),
         h('span', { class: 'details' }, details),
       ),
-      !inTrash &&
-        iconButton('more', t('library.options', { name: board.name }), (e) =>
-          openBoardMenu(e.currentTarget, board),
-        ),
+      iconButton('more', t('library.options', { name: board.name }), (e) =>
+        (inTrash ? openTrashMenu : openBoardMenu)(e.currentTarget, board),
+      ),
     );
     return element;
   }
@@ -302,6 +317,17 @@ export function openLibrary(root, options) {
         menuEntry('folder', t('folder.move'), () => openMoveMenu(anchor, board)),
         menuEntry('duplicate', t('library.duplicate'), () => duplicate(board)),
         menuEntry('trash', t('library.delete'), () => remove(board), 'danger'),
+      ],
+      'menu',
+    );
+  }
+
+  function openTrashMenu(anchor, board) {
+    popover(
+      anchor,
+      [
+        menuEntry('undo', t('trash.restore'), () => restore(board)),
+        menuEntry('trash', t('trash.purge'), () => purge(board), 'danger'),
       ],
       'menu',
     );
@@ -397,6 +423,29 @@ export function openLibrary(root, options) {
       await api.restore(board.id);
       toast(t('library.restored', { name: board.name }));
     });
+
+  async function purge(board) {
+    closePopover();
+    const text = t('trash.purgeText', { name: board.name });
+    if (!(await confirmPurge(t('trash.purge'), text, t('trash.purge')))) return;
+    await perform(async () => {
+      forgetPictures((await api.purge(board.id)).pictures);
+      toast(t('trash.purged', { name: board.name }));
+    });
+  }
+
+  async function emptyTrash() {
+    const { length } = library.trash;
+    const text =
+      length === 1
+        ? t('trash.purgeText', { name: library.trash[0].name })
+        : t('trash.emptyText', { count: length });
+    if (!(await confirmPurge(t('trash.empty'), text, t('trash.empty')))) return;
+    await perform(async () => {
+      forgetPictures((await api.emptyTrash()).pictures);
+      toast(t('trash.emptied'));
+    });
+  }
 
   const remove = (board) =>
     perform(async () => {

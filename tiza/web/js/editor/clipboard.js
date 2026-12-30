@@ -18,6 +18,13 @@ const IMAGE_TYPES = 'image/png,image/jpeg,image/webp,image/gif';
 // know whether something else was copied afterwards.
 let copied = null;
 
+/** Forget what was copied if it has any of these pictures, which have been deleted. */
+export function forgetPictures(names) {
+  const stored = localStorage.getItem(STORAGE_KEY);
+  if (names.some((name) => stored?.includes(name))) localStorage.removeItem(STORAGE_KEY);
+  if (copied?.items.some((item) => names.includes(item.asset))) copied = null;
+}
+
 const isInField = (e) => e.target.closest?.('input, textarea, dialog');
 const imagesIn = (transfer) => [...transfer.files].filter((f) => f.type.startsWith('image/'));
 

@@ -176,6 +176,12 @@ class Handler(BaseHTTPRequestHandler):
     def _restore(self, board_id):
         self._json(self.store.restore(board_id))
 
+    def _purge(self, board_id):
+        self._json({"pictures": self.store.purge(board_id)})
+
+    def _empty_trash(self):
+        self._json({"pictures": self.store.empty_trash()})
+
     def _list_folders(self):
         self._json(self.store.folders())
 
@@ -263,6 +269,8 @@ ROUTES = [
     ("PATCH", "/api/folders/(.+)", Handler._rename_folder),
     ("DELETE", "/api/folders/(.+)", Handler._delete_folder),
     ("GET", "/api/trash", Handler._list_trash),
+    ("DELETE", "/api/trash", Handler._empty_trash),
+    ("DELETE", "/api/trash/([a-z0-9]+)", Handler._purge),
     ("POST", "/api/trash/([a-z0-9]+)/restore", Handler._restore),
     ("POST", "/api/assets", Handler._save_asset),
     ("GET", "/assets/([^/]+)", Handler._asset),

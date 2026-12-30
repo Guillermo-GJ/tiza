@@ -53,6 +53,8 @@ export const api = {
     request('PATCH', `${FOLDERS}/${encodeURIComponent(name)}`, { name: newName }),
   removeFolder: (name) => request('DELETE', `${FOLDERS}/${encodeURIComponent(name)}`),
   listTrash: () => request('GET', '/api/trash'),
+  emptyTrash: () => request('DELETE', '/api/trash'),
+  purge: (id) => request('DELETE', `/api/trash/${id}`),
   restore: (id) => request('POST', `/api/trash/${id}/restore`),
   uploadAsset: async (blob) => (await request('POST', '/api/assets', blob)).id,
   settings: () => request('GET', '/api/settings'),

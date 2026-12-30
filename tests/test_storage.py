@@ -92,6 +92,44 @@ class OrganizingTest(StoreTestCase):
         self.store.restore(self.id)
         self.assertEqual(self.items(), ["a"])
 
+    def picture(self, data: bytes = b"") -> str:
+        return self.store.save_asset(b"\x89PNG\r\n\x1a\n" + data)
+
+    def test_deleting_forever_only_takes_pictures_nobody_uses(self):
+        alone, shared, earlier = map(self.picture, (b"alone", b"shared", b"earlier"))
+        other = self.store.create("Other", "")["id"]
+        items = [{"asset": name} for name in (alone, shared, earlier)]
+        self.store.save(self.id, 1, [["+", items]], {}, "")
+        self.store.save(other, 1, [["+", items[1:]]], {}, "")
+        with mock.patch.object(storage, "BACKUP_INTERVAL", 0):
+            self.store.read(other)
+            self.store.save(other, 2, [["=", 1], ["-", 1]], {}, "")
+            self.store.read(other)  # from now on, `earlier` is only in a backup
+        with self.assertRaises(NotFound):
+            self.store.purge(self.id)  # it is not in the trash
+
+        self.store.delete(self.id)
+        self.assertEqual(self.store.purge(self.id), [alone])
+        self.assertEqual({p.name for p in self.store.assets.iterdir()}, {shared, earlier})
+        self.assertEqual(self.store.list(trash=True), [])
+        self.assertEqual(self.store.read(other)["content"]["items"], [{"asset": shared}])
+
+        self.store.delete(other)
+        (self.store.trash / "notes").mkdir()  # not ours
+        self.assertEqual(self.store.empty_trash(), sorted([shared, earlier]))
+        self.assertEqual([p.name for p in self.store.trash.iterdir()], ["notes"])
+
+    def test_pictures_are_kept_if_some_board_cannot_be_read(self):
+        name = self.picture()
+        self.store.save(self.id, 1, [["+", [{"asset": name}]]], {}, "")
+        self.store.delete(self.id)
+        backups = self.store.boards / self.store.create("Damaged", "")["id"] / "backups"
+        backups.mkdir()
+        (backups / "1.json.gz").write_bytes(b"not gzip")
+        self.assertEqual(self.store.purge(self.id), [])
+        self.assertEqual(self.store.list(trash=True), [])
+        self.assertTrue(self.store.asset_path(name))
+
     def test_empty_folders_are_kept(self):
         self.store.create_folder("  Physics ")
         self.assertEqual(self.reopen().folders(), ["Maths", "Physics"])

@@ -77,6 +77,42 @@ test('deletes a board and gets it back', async ({ board, page }) => {
   await expect(card(page, 'To delete')).toBeVisible();
 });
 
+test('deletes boards of the trash forever, after asking', async ({ board, page }) => {
+  void board;
+  await page.request.delete('/api/trash');
+  for (const name of ['One', 'Two', 'Three']) {
+    const { id } = await (await page.request.post('/api/boards', { data: { name } })).json();
+    await page.request.delete(`/api/boards/${id}`);
+  }
+  await page.goto('/');
+  const empty = page.getByRole('button', { name: 'Empty the trash' });
+  await expect(folder(page, 'Trash')).toBeVisible();
+  await expect(empty).toBeHidden();
+  await folder(page, 'Trash').click();
+  await expect(page.locator('.card')).toHaveCount(3);
+
+  const purge = async () => {
+    await page.getByRole('button', { name: 'Options for Two' }).click();
+    await page.locator('.menu').getByRole('button', { name: 'Delete forever' }).click();
+    await expect(page.locator('dialog')).toContainText('“Two” will be deleted forever');
+  };
+  await purge();
+  await page.keyboard.press('Enter'); // the safe answer
+  await expect(page.locator('dialog')).toHaveCount(0);
+  await expect(page.locator('.card')).toHaveCount(3);
+  await purge();
+  await page.locator('dialog').getByRole('button', { name: 'Delete forever' }).click();
+  await expect(card(page, 'Two')).toHaveCount(0);
+  await expect(page.locator('.card')).toHaveCount(2);
+
+  await empty.click();
+  await expect(page.locator('dialog')).toContainText('2 boards');
+  await page.locator('dialog').getByRole('button', { name: 'Empty the trash' }).click();
+  await expect(folder(page, 'Trash')).toHaveCount(0);
+  await expect(empty).toBeHidden();
+  expect(await (await page.request.get('/api/trash')).json()).toEqual([]);
+});
+
 test('changes the language and the theme, and remembers them', async ({ board, page }) => {
   void board;
   await page.goto('/');
