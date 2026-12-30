@@ -462,10 +462,10 @@ export class BoardCanvas {
     } else {
       ctx.arc(x, y, radius, 0, 2 * Math.PI);
     }
-    ctx.fillStyle = 'rgba(128, 140, 136, .18)';
+    ctx.fillStyle = 'rgba(128, 128, 128, .18)';
     ctx.fill();
     ctx.lineWidth = 1.5 / this.view.zoom;
-    ctx.strokeStyle = editor.isDark ? '#e6eeea' : '#44504c';
+    ctx.strokeStyle = editor.isDark ? '#eeece6' : '#4c4a46';
     ctx.stroke();
   }
 }

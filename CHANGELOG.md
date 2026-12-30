@@ -10,6 +10,10 @@ follows [Semantic Versioning](https://semver.org/).
 - The trash can be emptied, and each of its boards deleted forever, along with the pictures that no other
   board uses.
 
+### Fixed
+
+- The background turned green behind the dialogs, and the grays of the light theme were greenish too.
+
 ## [0.5.0] - 2026-12-30
 
 ### Added

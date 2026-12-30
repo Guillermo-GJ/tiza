@@ -79,7 +79,7 @@ class Window(QMainWindow):
         self.view.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
         self.page = Page(profile, QUrl(url), self.view)
         dark = self.palette().window().color().lightness() < 128
-        self.page.setBackgroundColor(QColor("#272624" if dark else "#eef2f1"))
+        self.page.setBackgroundColor(QColor("#272624" if dark else "#f4f3ef"))
         attributes = QWebEngineSettings.WebAttribute
         for attribute in (
             attributes.JavascriptCanAccessClipboard,
