@@ -266,6 +266,54 @@ svg {
   font-weight: 600;
 }
 
+/* ------------------------------------------------------------------ pen pointer */
+.pen-pointer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 100;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.pen-pointer::before,
+.pen-pointer::after {
+  content: '';
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+}
+
+.pen-pointer::before {
+  width: max(22px, var(--tip-size, 0px) + 8px);
+  aspect-ratio: 1;
+  border: 2px solid var(--accent);
+  box-shadow:
+    0 0 0 1.5px var(--board),
+    inset 0 0 0 1px var(--board);
+  transition: transform 0.15s var(--ease);
+}
+
+.pen-pointer.pressed::before {
+  transform: translate(-50%, -50%) scale(0.7);
+}
+
+.pen-pointer.tip.on-board::after {
+  width: var(--tip-size);
+  aspect-ratio: 1;
+  background: var(--tip-color);
+  opacity: var(--tip-opacity);
+}
+
+.pen-pointer.away {
+  opacity: 0.45;
+}
+
+/* On the board its own pointer is enough; elsewhere the arrow still helps, if there is one. */
+[data-pointer='pen'] .live {
+  cursor: none !important;
+}
+
 /* ------------------------------------------------------------------ dock */
 .dock {
   display: flex;
