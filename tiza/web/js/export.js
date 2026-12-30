@@ -4,7 +4,14 @@
 // 'landscape', title }
 import { assetUrl } from './api.js';
 import { inkColor } from './color.js';
-import { boxOf, boxOfAll, overlaps, pagesWithContent, tracePath } from './geometry.js';
+import {
+  boxOf,
+  boxOfAll,
+  overlaps,
+  pagesWithContent,
+  traceOutline,
+  tracePath,
+} from './geometry.js';
 import { PdfDocument } from './pdf.js';
 import {
   drawBackground,
@@ -209,12 +216,15 @@ function strokeToSvg(item, dark) {
   const add = (command, ...values) => {
     d += command + values.map(short).join(' ');
   };
-  tracePath(item, {
+  const trace = item.widths ? traceOutline : tracePath;
+  trace(item, {
     moveTo: (...point) => add('M', ...point),
     lineTo: (...point) => add('L', ...point),
     quadraticCurveTo: (...points) => add('Q', ...points),
+    closePath: () => add('Z'),
   });
   const color = item.highlighter ? item.color : inkColor(item.color, dark);
+  if (item.widths) return `<path d="${d}" fill="${color}"/>`;
   const opacity = item.highlighter ? ` stroke-opacity="${HIGHLIGHTER_OPACITY}"` : '';
   return (
     `<path d="${d}" fill="none" stroke="${color}" stroke-width="${item.width}"${opacity}` +
