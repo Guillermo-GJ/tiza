@@ -59,6 +59,9 @@ export const api = {
   saveSettings: (settings) => request('PUT', '/api/settings', settings),
   checkUpdate: () => request('GET', '/api/update'),
   applyUpdate: () => request('POST', '/api/update'),
+  tablet: () => request('GET', '/api/tablet'),
+  startTablet: (rotation) => request('POST', '/api/tablet', { rotation }),
+  stopTablet: () => request('DELETE', '/api/tablet'),
 };
 
 export const assetUrl = (name) => `/assets/${name}`;

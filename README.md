@@ -62,8 +62,9 @@ looks for it on GitHub when it is opened; it makes no other connections.
 Boards are saved in `~/Tiza`. Copying that folder is all it takes to make a backup.
 
 It works with a mouse and with any graphics tablet. For the ISKN Repaper on Linux there is
-[repaper-linux](https://github.com/Guillermo-GJ/repaper-linux), whose tablet mode makes one of its
-buttons toggle the eraser and the other one undo. Press `?` inside a board to see every shortcut.
+[repaper-linux](https://github.com/Guillermo-GJ/repaper-linux): download it next to the folder of Tiza
+and a button will show up to turn the tablet on. One of the buttons of the tablet toggles the eraser and
+the other one undoes. Press `?` inside a board to see every shortcut.
 
 ## How it works
 

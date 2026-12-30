@@ -5,6 +5,11 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- A button to turn a Repaper tablet on and off, with
+  [repaper-linux](https://github.com/Guillermo-GJ/repaper-linux) next to the folder of Tiza.
+
 ### Fixed
 
 - The icon looked bigger than those of other apps in the dock, and too small inside the app.
