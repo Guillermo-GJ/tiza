@@ -132,6 +132,26 @@ test('pastes a screenshot, and moves, stretches, rotates and crops it', async ({
   expect(cropped.w).toBeCloseTo(310, -1);
 });
 
+test('the bar stays under the pointer while its buttons are pressed', async ({ board, page }) => {
+  await board.open();
+  await board.copyScreenshot();
+  await page.keyboard.press('Control+v');
+  const rotate = page.locator('.selection-bar').getByRole('button', { name: 'Rotate' });
+  const place = async () => {
+    await page.waitForTimeout(400); // it glides
+    const { x, y } = await rotate.boundingBox();
+    return [Math.round(x), Math.round(y)];
+  };
+  const before = await place();
+  for (let turn = 1; turn <= 3; turn++) {
+    await rotate.click();
+    expect(await place()).toEqual(before);
+  }
+  expect((await board.items())[0].angle).toBeCloseTo((3 * Math.PI) / 2, 5);
+  await page.mouse.move(1200, 600);
+  expect(await place()).not.toEqual(before);
+});
+
 test('copies, pastes, locks and picks writing on top of a picture', async ({ board, page }) => {
   await board.open();
   await board.copyScreenshot();
