@@ -5,17 +5,17 @@
  */
 :root {
   --board: #fff;
-  --background: #eef2f1;
+  --background: #f4f3ef;
   --panel: #fff;
-  --border: #d3dcd9;
-  --text: #18211e;
-  --muted: #5b6965;
+  --border: #dcdad3;
+  --text: #1f1e1c;
+  --muted: #66645d;
   --accent: #0c7a5f;
   --on-accent: #fff;
-  --hover: #e0eeea;
+  --hover: #eae8e1;
   --danger: #b3261e;
-  --pen-body: #dfe5e3;
-  --shadow: 0 1px 2px rgb(20 40 34 / 0.1), 0 6px 20px rgb(20 40 34 / 0.1);
+  --pen-body: #e2e0da;
+  --shadow: 0 1px 2px rgb(40 36 28 / 0.1), 0 6px 20px rgb(40 36 28 / 0.1);
   --radius: 14px;
   --spring: cubic-bezier(0.34, 1.4, 0.5, 1);
   --spring-time: 0.32s;
@@ -870,7 +870,7 @@ dialog[open] {
 }
 
 dialog::backdrop {
-  background: rgb(10 20 17 / 0.4);
+  background: rgb(18 17 15 / 0.42);
   animation: fade-in 0.2s;
 }
 
