@@ -8,8 +8,9 @@
  *   widths?: number[], highlighter?: 1, straight?: 1}} Stroke points are [x, y, x, y, …] and widths,
  *   if it is not even, how wide it is at each point, in % of its width
  * @typedef {{id: string, type: 'image', asset: string, x: number, y: number, w: number, h: number,
- *   angle: number, crop: number[], flipX: number, flipY: number, locked?: 1}} Image (x, y) is the
- *   center and crop is [x, y, w, h] as fractions of the original picture
+ *   angle: number, crop: number[], flipX: number, flipY: number, tone?: 'light' | 'dark',
+ *   locked?: 1}} Image (x, y) is the center and crop is [x, y, w, h] as fractions of the original
+ *   picture. With a tone, which is the one of the original, its colors adapt to the theme
  * @typedef {{id: string, type: 'text', text: string, color: string, size: number, x: number,
  *   y: number, w: number, h: number, angle: number, locked?: 1}} Text
  * @typedef {Stroke | Image | Text} Item
@@ -20,6 +21,17 @@ export const A4 = { w: 794, h: 1123 }; // 210 × 297 mm at 96 dpi
 
 export const round = (value) => Math.round(value * 100) / 100;
 export const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+/**
+ * A view on the way from one to another. The zoom changes at an even pace, and it all looks like
+ * zooming at one fixed point of the screen.
+ */
+export function viewBetween(from, to, progress) {
+  const zoom = from.zoom * (to.zoom / from.zoom) ** progress;
+  const change = 1 / to.zoom - 1 / from.zoom;
+  const moved = Math.abs(change) < 1e-6 ? progress : (1 / zoom - 1 / from.zoom) / change;
+  return { x: from.x + (to.x - from.x) * moved, y: from.y + (to.y - from.y) * moved, zoom };
+}
 
 // ------------------------------------------------------------------ boxes
 const boxes = new WeakMap();

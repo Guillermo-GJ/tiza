@@ -174,8 +174,9 @@ const en = {
   'export.failed': 'It could not be exported: {reason}',
   'selection.toolbar': 'Selection',
   'selection.crop': 'Crop',
-  'selection.applyCrop': 'Apply the crop (Enter)',
+  'selection.cropHint': 'Drag the edges',
   'selection.fullImage': 'Whole picture',
+  'selection.adapt': 'Adapt its colors to the theme',
   'selection.color': 'Color',
   'selection.rotate': 'Rotate 90°',
   'selection.flip': 'Mirror',
@@ -234,6 +235,7 @@ const en = {
   'key.wheel': 'wheel',
   'key.shift': 'Shift',
   'key.delete': 'Del',
+  'key.enter': 'Enter',
 };
 
 const es = {
@@ -410,8 +412,9 @@ const es = {
   'export.failed': 'No se pudo exportar: {reason}',
   'selection.toolbar': 'Selección',
   'selection.crop': 'Recortar',
-  'selection.applyCrop': 'Aplicar recorte (Intro)',
+  'selection.cropHint': 'Arrastra los bordes',
   'selection.fullImage': 'Imagen entera',
+  'selection.adapt': 'Adaptar sus colores al tema',
   'selection.color': 'Color',
   'selection.rotate': 'Girar 90°',
   'selection.flip': 'Reflejar',
@@ -470,6 +473,7 @@ const es = {
   'key.wheel': 'rueda',
   'key.shift': 'Mayús',
   'key.delete': 'Supr',
+  'key.enter': 'Intro',
 };
 
 export const dictionaries = { en, es };

@@ -63,6 +63,9 @@ export const ICONS = {
     '<circle cx="12" cy="12" r="8.5"/><path d="M9.7 9.5a2.4 2.4 0 1 1 3.5 2.2c-.8.4-1.2.9-1.2 1.8m0 2.7v.1"/>',
   ),
   crop: icon('<path d="M7 2.5V17h14.5M2.5 7H17v14.5"/>'),
+  adapt: icon(
+    '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor"/>',
+  ),
   rotate: icon('<path d="M19 5v5h-5M18.5 10A7.5 7.5 0 1 0 19 14"/>'),
   flip: icon('<path d="M12 3v18" stroke-dasharray="2.5 2.5"/><path d="M9 7v10H3zM15 7v10h6z"/>'),
   duplicate: icon(
@@ -92,7 +95,6 @@ export const ICONS = {
   update: icon(
     '<path d="M19.5 5v4.5H15M4.5 19v-4.5H9M18.9 9.5A7.5 7.5 0 0 0 5.6 8M5.1 14.5A7.5 7.5 0 0 0 18.4 16"/>',
   ),
-  check: icon('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
   more: icon('<path d="M12 5.5v.1m0 6.4v.1m0 6.4v.1" stroke-width="3"/>'),
   search: icon('<circle cx="11" cy="11" r="6"/><path d="m15.5 15.5 5 5"/>'),
 };

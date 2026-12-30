@@ -37,6 +37,42 @@ export function transition(change) {
   return document.startViewTransition(change).updateCallbackDone;
 }
 
+/**
+ * Make an element that fills the window grow out of a box of what is behind it, which vanishes. They
+ * only move, scale and fade, which the graphics card does on its own: it stays smooth even if the page
+ * is busy.
+ */
+export function growFrom(element, { left, top, width }, behind) {
+  // Gone before the end: its last buttons would flicker around the edges.
+  behind.animate({ opacity: [1, 0] }, { duration: 260, fill: 'forwards' });
+  element.animate({ opacity: [0, 1] }, { duration: 130, easing: 'ease-out' });
+  const start = `translate(${left}px, ${top}px) scale(${width / innerWidth})`;
+  return element.animate(
+    { transform: [start, 'none'], transformOrigin: ['0 0', '0 0'] },
+    // It waits for the first frame, which is the slowest one, to be on the screen.
+    { duration: 520, delay: 35, fill: 'backwards', easing: 'cubic-bezier(0.32, 0.72, 0, 1)' },
+  ).finished;
+}
+
+function react(icon, keyframes) {
+  if (!reducedMotion()) icon.animate(keyframes, { duration: 450, easing: 'ease-out' });
+}
+
+/** The icon jumps when it is pressed. */
+export const hop = (icon) =>
+  react(icon, {
+    transform: ['none', 'translateY(-4px)', 'translateY(1px) scale(1.06, 0.92)', 'none'],
+    offset: [0, 0.35, 0.7, 1],
+  });
+
+/** A part of the icon shrinks and opens again when it is pressed. */
+export const spread = (part) =>
+  react(part, {
+    transform: ['none', 'scale(0.72)', 'scale(1.12)', 'none'],
+    offset: [0, 0.3, 0.7, 1],
+    transformOrigin: Array(4).fill('12px 12px'),
+  });
+
 /** Play the exit animation of an element and then remove it. */
 function dismiss(element) {
   if (!element.isConnected || element.classList.contains('leaving')) return;

@@ -25,7 +25,8 @@ write, and it does not slow down when you do.
   on top.
 - **Boards without edges**, with grid, dots, lines or blank paper, organized in folders.
 - **Export** to PDF (on one page or as A4 sheets), PNG and SVG. Strokes stay as vectors.
-- **Light and dark themes.** Ink adapts: what is written in black looks white on the dark board.
+- **Light and dark themes.** Ink adapts: what is written in black looks white on the dark board, and so
+  do the screenshots of documents.
 - **A dock you can move** anywhere, and a teaching mode that hides everything but the board.
 - **Autosave**, undo and redo, backups and a trash.
 - **ISKN Repaper tablets** are turned on from the app, and their buttons do what you choose.
@@ -117,7 +118,7 @@ npm ci
 | Task | Command |
 | --- | --- |
 | Python tests | `python3 -m unittest` |
-| Geometry and PDF tests | `npm test` |
+| Unit tests of the interface | `npm test` |
 | Browser tests | `npx playwright install chromium`, then `npm run test:e2e` |
 | Format | `ruff format .` and `npm run format` |
 

@@ -132,6 +132,54 @@ test('pastes a screenshot, and moves, stretches, rotates and crops it', async ({
   expect(cropped.w).toBeCloseTo(310, -1);
 });
 
+test('crops from any point of a side, and by clicking outside', async ({ board, page }) => {
+  await board.open();
+  await board.copyScreenshot();
+  await page.keyboard.press('Control+v');
+  await expect(page.locator('.selection-bar')).toBeVisible();
+  const [original] = await board.items();
+  const bar = page.locator('.selection-bar');
+
+  await page.mouse.dblclick(683, 384);
+  await expect(bar).toContainText('Drag the edges');
+  const whole = bar.getByRole('button', { name: 'Whole picture' });
+  await expect(whole).toBeHidden(); // nothing has been cut off yet
+  await board.drag([883, 320], [783, 330]); // the right side, away from its middle
+  await whole.click();
+  await expect(whole).toBeHidden();
+  await board.drag([883, 320], [783, 330]);
+  await bar.getByRole('button', { name: 'Cancel' }).click();
+  expect(await board.items()).toEqual([original]);
+
+  await page.mouse.dblclick(683, 384);
+  await board.drag([883, 320], [783, 330]);
+  await page.mouse.click(1100, 600);
+  await expect(bar).not.toContainText('Drag the edges');
+  const [cropped] = await board.items();
+  expect(cropped.w).toBeCloseTo(300, 0);
+  expect(cropped.h).toBe(240);
+});
+
+test('the bar stays under the pointer while its buttons are pressed', async ({ board, page }) => {
+  await board.open();
+  await board.copyScreenshot();
+  await page.keyboard.press('Control+v');
+  const rotate = page.locator('.selection-bar').getByRole('button', { name: 'Rotate' });
+  const place = async () => {
+    await page.waitForTimeout(400); // it glides
+    const { x, y } = await rotate.boundingBox();
+    return [Math.round(x), Math.round(y)];
+  };
+  const before = await place();
+  for (let turn = 1; turn <= 3; turn++) {
+    await rotate.click();
+    expect(await place()).toEqual(before);
+  }
+  expect((await board.items())[0].angle).toBeCloseTo((3 * Math.PI) / 2, 5);
+  await page.mouse.move(1200, 600);
+  expect(await place()).not.toEqual(before);
+});
+
 test('copies, pastes, locks and picks writing on top of a picture', async ({ board, page }) => {
   await board.open();
   await board.copyScreenshot();
@@ -166,6 +214,42 @@ test('the home button goes to 100 % and the other one shows everything', async (
   await expect(zoom).toHaveText('100 %');
   await board.button('Show everything').click();
   await expect(zoom).toHaveText('150 %');
+});
+
+test('the view travels to its place, and writing stops it', async ({ board, page }) => {
+  await board.open();
+  await board.drag([300, 300], [600, 300]);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const zoom = page.locator('.zoom-value');
+  const zoomsOf = (name) =>
+    page.evaluate(async (label) => {
+      const seen = new Set();
+      document.querySelector(`button[aria-label="${label}"]`).click();
+      for (const end = performance.now() + 700; performance.now() < end;) {
+        await new Promise(requestAnimationFrame);
+        seen.add(document.querySelector('.zoom-value').textContent);
+      }
+      return [...seen];
+    }, name);
+  const steps = await zoomsOf('Show everything');
+  expect(steps.length).toBeGreaterThan(4);
+  expect(steps.at(-1)).toBe('150 %');
+
+  // Twice in a row: to 100 % and then to the start, without waiting.
+  await page.keyboard.press('Control+1');
+  await page.keyboard.press('Control+1');
+  await expect(zoom).toHaveText('100 %');
+  const x = () =>
+    page.evaluate((id) => JSON.parse(localStorage.getItem(`tiza-view-${id}`)).x, board.id);
+  await expect.poll(x).toBeLessThan(300);
+
+  await page.keyboard.press('Control+0');
+  await page.mouse.move(500, 500);
+  await page.mouse.down();
+  const still = await x();
+  await page.waitForTimeout(500);
+  expect(await x()).toBe(still);
+  await page.mouse.up();
 });
 
 test('the dock can be moved, turns vertical on a side and goes back', async ({ board, page }) => {
@@ -355,4 +439,34 @@ test('records how the pen moves, as it is', async ({ board, page }) => {
   const [{ pointer, tool, samples }] = recorded;
   expect([pointer, tool, samples[0].slice(0, 2)]).toEqual(['mouse', 'Pen 1', [300, 300]]);
   expect(samples.at(-1)[2]).toBeGreaterThan(samples[0][2]);
+});
+
+test('screenshots adapt to the theme, unless told otherwise', async ({ board, page }) => {
+  /** Lightness of the board at a point of the screen, from 0 to 255. */
+  const lightnessAt = (x, y) =>
+    page.evaluate(
+      ([x, y]) => {
+        const canvas = document.querySelector('.editor canvas');
+        const [r, g, b] = canvas.getContext('2d').getImageData(x, y, 1, 1).data;
+        return (Math.max(r, g, b) + Math.min(r, g, b)) / 2;
+      },
+      [x, y],
+    );
+  const corner = [500, 280]; // of the picture, away from its text
+  await board.open();
+  await board.copyScreenshot();
+  await page.keyboard.press('Control+v');
+  await expect(page.locator('.selection-bar')).toBeVisible();
+  expect((await board.items())[0].tone).toBe('light');
+  expect(await lightnessAt(...corner)).toBeGreaterThan(200);
+
+  await board.button('Light or dark theme').click();
+  await expect.poll(() => lightnessAt(...corner)).toBeLessThan(70);
+  await board.button('Adapt its colors to the theme').click();
+  await expect.poll(() => lightnessAt(...corner)).toBeGreaterThan(200);
+  expect((await board.items())[0].tone).toBeUndefined();
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => lightnessAt(...corner)).toBeLessThan(70);
+  await board.button('Light or dark theme').click();
+  await expect.poll(() => lightnessAt(...corner)).toBeGreaterThan(200);
 });

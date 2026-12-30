@@ -23,6 +23,20 @@ function assertClose(actual, expected, tolerance = 0.02) {
 /** Points of what is left of a stroke. */
 const eraseUnder = (...args) => G.eraseUnder(...args)?.map(({ points }) => points) ?? null;
 
+test('going to another view keeps one point of the screen in place', () => {
+  const from = { x: 100, y: 50, zoom: 2 };
+  const to = { x: -200, y: -300, zoom: 0.5 };
+  assert.deepEqual(G.viewBetween(from, to, 0), from);
+  assertClose(Object.values(G.viewBetween(from, to, 1)), Object.values(to), 1e-9);
+  const middle = G.viewBetween(from, to, 0.5);
+  assert.equal(middle.zoom, 1);
+  const screenX = (to.x - from.x) / (1 / from.zoom - 1 / to.zoom);
+  const still = from.x + screenX / from.zoom;
+  assertClose([middle.x + screenX / middle.zoom], [still], 1e-9);
+  const straight = G.viewBetween({ x: 0, y: 0, zoom: 1 }, { x: 80, y: 40, zoom: 1 }, 0.25);
+  assert.deepEqual(straight, { x: 20, y: 10, zoom: 1 });
+});
+
 test('the partial eraser cuts a line at the exact spot', () => {
   for (const shape of ['circle', 'square']) {
     const pieces = eraseUnder(stroke([0, 0, 100, 0]), 50, 0, 9, shape); // reaches 9 + 1

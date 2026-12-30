@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import { exportPng } from '../export.js';
 import { boxOfAll } from '../geometry.js';
 import { reasonOf, t } from '../i18n.js';
-import { getPicture, measureText } from '../render.js';
+import { getPicture, measureText, pictureTone } from '../render.js';
 import { h, toast } from '../ui.js';
 import { newId } from './ids.js';
 import { DEFAULT_COLOR } from './pens.js';
@@ -122,6 +122,7 @@ export class Clipboard {
     const fit = Math.min(1, (width * 0.7) / w, (height * 0.65) / imageHeight);
     const factor = fit / view.zoom;
     const offset = (index * 28) / view.zoom;
+    const tone = pictureTone(asset);
     return {
       id: newId(),
       type: 'image',
@@ -134,6 +135,7 @@ export class Clipboard {
       crop: [0, 0, 1, 1],
       flipX: 1,
       flipY: 1,
+      ...(tone && { tone }),
     };
   }
 

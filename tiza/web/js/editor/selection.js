@@ -18,13 +18,18 @@ import {
   worldToPicture,
 } from '../geometry.js';
 import { t } from '../i18n.js';
-import { PAPER_COLOR, drawItem } from '../render.js';
-import { closePopover, h, iconButton, popover } from '../ui.js';
+import { ICONS } from '../icons.js';
+import { PAPER_COLOR, drawItem, pictureTone } from '../render.js';
+import { closePopover, h, iconButton, popover, reducedMotion } from '../ui.js';
 import { newId } from './ids.js';
 import { PALETTE } from './pens.js';
 
 const HANDLE_REACH = 13; // px
+const BAR_REACH = 80; // px
 const MIN_CROP = 0.02;
+const WHOLE = [0, 0, 1, 1]; // the crop that leaves everything
+const CROP_ARM = 24; // px
+const CROP_FADE = 220; // ms
 const DUPLICATE_OFFSET = 24;
 
 const CORNERS = [
@@ -45,10 +50,11 @@ export class Selection {
   #ids = new Set();
   #cache = {};
   #barKey = '';
+  #steady = null; // { ids, view, kind } for which the bar stays where it is
 
   constructor(editor) {
     this.editor = editor;
-    /** While cropping: { image, crop }. The image only changes when the crop is applied. */
+    /** While cropping: { image, crop, start }. The image only changes when the crop is applied. */
     this.crop = null;
     this.bar = h('div', {
       class: 'panel selection-bar',
@@ -56,6 +62,11 @@ export class Selection {
       'aria-label': t('selection.toolbar'),
       hidden: true,
     });
+    // Pressing a button twice should not need chasing it, even if the selection changes its shape.
+    editor.listen(this.bar, 'click', () => {
+      this.#steady = { ids: this.#ids, view: editor.canvas.view, kind: this.#kind };
+    });
+    editor.listen(editor.canvas.live, 'pointermove', (e) => this.#releaseBar(e));
   }
 
   // ---------------------------------------------------------------- contents
@@ -161,7 +172,8 @@ export class Selection {
     };
     if (this.crop) {
       const handle = this.#cropHandleAt(point);
-      return handle ? forHandle(handle, this.crop.image.angle || 0) : 'move';
+      if (handle) return forHandle(handle, this.crop.image.angle || 0);
+      return this.#isInCrop(point) ? 'move' : 'default';
     }
     const handle = this.#handleAt(point);
     if (handle) return forHandle(handle, this.#frame().angle);
@@ -333,7 +345,7 @@ export class Selection {
   // ---------------------------------------------------------------- cropping
   startCrop() {
     const [image] = this.items;
-    this.crop = { image, crop: [...image.crop] };
+    this.crop = { image, crop: [...image.crop], start: performance.now() };
     this.editor.canvas.hide(new Set([image.id]));
   }
 
@@ -363,12 +375,34 @@ export class Selection {
   }
 
   #cropHandleAt(point) {
-    return this.#cropHandles().find((h) => this.#isNear(h.point, point, HANDLE_REACH + 3));
+    const handles = this.#cropHandles();
+    const near = handles.find((h) => this.#isNear(h.point, point, HANDLE_REACH + 3));
+    if (near) return near;
+    // A side can be dragged from any of its points.
+    const { image, crop } = this.crop;
+    const frame = applyCrop(image, crop);
+    const [x, y] = toLocal(frame, ...point);
+    const reach = HANDLE_REACH / this.#zoom;
+    const [offX, offY] = [Math.abs(x) - frame.w / 2, Math.abs(y) - frame.h / 2];
+    if (offX > reach || offY > reach || (offX < -reach && offY < -reach)) return null;
+    const side = offX > offY ? [Math.sign(x), 0] : [0, Math.sign(y)];
+    return handles.find(({ i, j }) => i === side[0] && j === side[1]);
+  }
+
+  /** Whether a point is on what is left of the picture; `whole`, on any part of it. */
+  #isInCrop(point, { whole = false } = {}) {
+    const { image, crop } = this.crop;
+    const frame = applyCrop(image, whole ? WHOLE : crop);
+    const [x, y] = toLocal(frame, ...point);
+    return Math.abs(x) <= frame.w / 2 && Math.abs(y) <= frame.h / 2;
   }
 
   #cropGesture(start) {
     const { image, crop: initial } = this.crop;
     const handle = this.#cropHandleAt(start);
+    if (!handle && !this.#isInCrop(start, { whole: true })) {
+      return { move() {}, end: () => this.endCrop(true) }; // like pressing Enter
+    }
     const from = worldToPicture(image, ...start);
     return {
       move: (point) => {
@@ -410,8 +444,8 @@ export class Selection {
     ctx.stroke();
   }
 
-  #drawHandle(ctx, [x, y], size = 9) {
-    const side = size / this.#zoom;
+  #drawHandle(ctx, [x, y]) {
+    const side = 9 / this.#zoom;
     ctx.fillStyle = PAPER_COLOR[this.editor.isDark ? 'dark' : 'light'];
     ctx.lineWidth = 1.8 / this.#zoom;
     ctx.beginPath();
@@ -445,18 +479,74 @@ export class Selection {
     ctx.fill();
   }
 
+  /** What will be cut off is dimmed, along with the rest of the board. */
   #drawCrop(ctx) {
-    const { image, crop } = this.crop;
-    const onLoad = () => this.editor.canvas.requestLivePaint();
-    const cropped = applyCrop(image, crop);
-    ctx.globalAlpha = 0.3;
-    drawItem(ctx, applyCrop(image, [0, 0, 1, 1]), { onLoad });
-    ctx.globalAlpha = 1;
-    drawItem(ctx, cropped, { onLoad });
-    ctx.strokeStyle = this.#accent;
-    ctx.lineWidth = 2 / this.#zoom;
-    this.#outline(ctx, corners(cropped));
-    for (const { point } of this.#cropHandles()) this.#drawHandle(ctx, point, 11);
+    const { canvas, isDark, gesture } = this.editor;
+    const { image, crop, start } = this.crop;
+    const progress = reducedMotion() ? 1 : clamp((performance.now() - start) / CROP_FADE, 0, 1);
+    if (progress < 1) canvas.requestLivePaint();
+    const pixel = 1 / this.#zoom;
+    const onLoad = () => canvas.requestLivePaint();
+    const whole = applyCrop(image, WHOLE);
+    drawItem(ctx, whole, { dark: isDark, onLoad });
+
+    const frame = corners(applyCrop(image, crop));
+    const [left, top] = canvas.toBoard(0, 0);
+    ctx.beginPath();
+    ctx.rect(left, top, canvas.width * pixel, canvas.height * pixel);
+    ctx.moveTo(...frame[3]);
+    for (const point of frame) ctx.lineTo(...point);
+    ctx.fillStyle = `rgba(18, 17, 15, ${0.62 * progress})`;
+    ctx.fill('evenodd');
+
+    // Between two corners, or between two sides.
+    const between = ([ax, ay], [bx, by], part) => [ax + (bx - ax) * part, ay + (by - ay) * part];
+    const [a, b, c, d] = frame;
+    if (gesture) {
+      ctx.beginPath();
+      for (const third of [1 / 3, 2 / 3]) {
+        ctx.moveTo(...between(a, b, third));
+        ctx.lineTo(...between(d, c, third));
+        ctx.moveTo(...between(a, d, third));
+        ctx.lineTo(...between(b, c, third));
+      }
+      ctx.strokeStyle = 'rgba(128, 128, 128, .55)';
+      ctx.lineWidth = pixel;
+      ctx.stroke();
+    }
+    ctx.lineWidth = 1.5 * pixel;
+    ctx.strokeStyle = 'rgba(255, 255, 255, .5)';
+    ctx.setLineDash([5 * pixel, 5 * pixel]);
+    this.#outline(ctx, corners(whole));
+    ctx.setLineDash([]);
+    ctx.strokeStyle = '#fff';
+    this.#outline(ctx, frame);
+
+    // Thick corners and sides, which are what can be dragged.
+    ctx.beginPath();
+    frame.forEach((corner, i) => {
+      const next = frame[(i + 1) % 4];
+      const length = Math.hypot(next[0] - corner[0], next[1] - corner[1]);
+      if (!length) return;
+      const arm = (Math.min(CROP_ARM * pixel, length / 3) / length) * progress;
+      ctx.moveTo(...corner);
+      ctx.lineTo(...between(corner, next, arm));
+      ctx.moveTo(...next);
+      ctx.lineTo(...between(next, corner, arm));
+      if (length < 5 * CROP_ARM * pixel) return;
+      ctx.moveTo(...between(corner, next, 0.5 - arm / 2));
+      ctx.lineTo(...between(corner, next, 0.5 + arm / 2));
+    });
+    ctx.lineCap = 'round';
+    for (const [color, width] of [
+      [isDark ? '#1d1c1a' : '#fff', 8],
+      [this.#accent, 5],
+    ]) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width * pixel;
+      ctx.stroke();
+    }
+    ctx.lineCap = 'butt';
   }
 
   // ---------------------------------------------------------------- actions
@@ -512,7 +602,36 @@ export class Selection {
     this.#replace((item) => (item.type === 'image' ? item : { ...item, color }));
   }
 
+  /** Whether every selected picture follows the theme. */
+  get #adapts() {
+    return this.items.every((item) => item.type !== 'image' || item.tone);
+  }
+
+  /** Make the selected pictures follow the theme, or keep their own colors. */
+  toggleAdapting() {
+    const adapt = !this.#adapts;
+    this.#replace((item) => {
+      if (item.type !== 'image' || Boolean(item.tone) === adapt) return item;
+      const { tone: _, ...original } = item;
+      return adapt ? { ...item, tone: pictureTone(item.asset, { force: true }) } : original;
+    });
+  }
+
   // ---------------------------------------------------------------- floating bar
+  get #kind() {
+    return this.crop ? 'crop' : this.isLocked ? 'locked' : 'normal';
+  }
+
+  /** Let the bar go back next to the selection once the pointer has moved away from it. */
+  #releaseBar({ clientX, clientY }) {
+    if (!this.#steady) return;
+    const { left, top, right, bottom } = this.bar.getBoundingClientRect();
+    const away = [clientX - clamp(clientX, left, right), clientY - clamp(clientY, top, bottom)];
+    if (Math.hypot(...away) < BAR_REACH) return;
+    this.#steady = null;
+    this.editor.canvas.requestLivePaint();
+  }
+
   /** Show the bar next to the selection, with the actions that make sense for it. */
   placeBar() {
     const { editor, bar } = this;
@@ -520,22 +639,28 @@ export class Selection {
     bar.hidden = !visible;
     if (!visible) {
       this.#barKey = '';
+      this.#steady = null;
       return;
     }
     const { items } = this;
-    const kind = this.crop ? 'crop' : this.isLocked ? 'locked' : 'normal';
+    const kind = this.#kind;
     const isImage = items.length === 1 && items[0].type === 'image';
     const hasInk = items.some((item) => item.type !== 'image');
-    const key = [kind, isImage, hasInk].join();
+    const hasImages = items.some((item) => item.type === 'image');
+    const adapts = hasImages && this.#adapts;
+    const isCut = this.crop?.crop.some((value, i) => Math.abs(value - WHOLE[i]) > 1e-4);
+    const key = [kind, isImage, hasInk, hasImages, adapts, isCut].join();
     if (key !== this.#barKey) {
       this.#barKey = key;
-      bar.replaceChildren(...this.#barButtons(kind, isImage, hasInk));
+      bar.replaceChildren(...this.#barButtons(kind, { isImage, hasInk, hasImages, adapts, isCut }));
     }
+    const steady = this.#steady;
+    if (steady?.ids === this.#ids && steady.view === editor.canvas.view && steady.kind === kind)
+      return;
+    this.#steady = null;
 
     const PADDING = 10;
-    const outline = this.crop
-      ? corners(applyCrop(this.crop.image, [0, 0, 1, 1]))
-      : corners(this.#frame());
+    const outline = this.crop ? corners(applyCrop(this.crop.image, WHOLE)) : corners(this.#frame());
     const points = outline.map((point) => editor.canvas.toScreen(...point));
     const xs = points.map(([x]) => x);
     const ys = points.map(([, y]) => y);
@@ -549,16 +674,24 @@ export class Selection {
     bar.style.top = `${Math.max(64, top)}px`;
   }
 
-  #barButtons(kind, isImage, hasInk) {
+  #barButtons(kind, { isImage, hasInk, hasImages, adapts, isCut }) {
     if (kind === 'crop') {
+      const button = (className, onclick, label, key) =>
+        h(
+          'button',
+          { type: 'button', class: className, onclick, title: key && `${t(label)} (${key})` },
+          t(label),
+        );
       const showAll = () => {
-        this.crop.crop = [0, 0, 1, 1];
+        this.crop.crop = WHOLE;
         this.editor.canvas.requestLivePaint();
       };
       return [
-        iconButton('check', t('selection.applyCrop'), () => this.endCrop(true)),
-        h('button', { type: 'button', class: 'text', onclick: showAll }, t('selection.fullImage')),
-      ];
+        h('span', { class: 'crop-hint', html: ICONS.crop }, t('selection.cropHint')),
+        isCut && button('text', showAll, 'selection.fullImage'),
+        button('text', () => this.endCrop(false), 'action.cancel', 'Esc'),
+        button('primary', () => this.endCrop(true), 'selection.crop', t('key.enter')),
+      ].filter(Boolean);
     }
     if (kind === 'locked') {
       return [iconButton('unlock', t('selection.unlock'), () => this.setLocked(false))];
@@ -573,6 +706,10 @@ export class Selection {
     });
     return [
       isImage && iconButton('crop', t('selection.crop'), () => this.startCrop()),
+      hasImages &&
+        iconButton('adapt', t('selection.adapt'), () => this.toggleAdapting(), {
+          'aria-pressed': String(adapts),
+        }),
       hasInk && colorButton,
       iconButton('rotate', t('selection.rotate'), () => this.rotateRight()),
       iconButton('flip', t('selection.flip'), () => this.flip()),

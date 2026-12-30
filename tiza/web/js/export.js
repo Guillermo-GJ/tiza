@@ -23,6 +23,7 @@ import {
   LINE_HEIGHT,
   loadPictures,
   pageSize,
+  pictureSource,
   PAPER_COLOR,
   rowHeight,
 } from './render.js';
@@ -150,6 +151,8 @@ async function embed(pdf, item, dark) {
   }
   const { img, loaded } = getPicture(item.asset);
   if (!loaded) return null;
+  const source = pictureSource(item, dark);
+  if (source !== img) return pdf.addImage(source, pixelsOf(source));
   if (pdf.images.has(item.asset)) return pdf.images.get(item.asset);
   const canvas = createCanvas(img.naturalWidth, img.naturalHeight);
   canvas.getContext('2d').drawImage(img, 0, 0);
@@ -205,7 +208,7 @@ export async function exportSvg(items, options) {
   for (const item of items) {
     if (item.type === 'stroke') parts.push(strokeToSvg(item, dark));
     else if (item.type === 'text') parts.push(textToSvg(item, dark));
-    else parts.push(await imageToSvg(item));
+    else parts.push(await imageToSvg(item, dark));
   }
   parts.push('</svg>');
   return new Blob([parts.join('\n')], { type: 'image/svg+xml' });
@@ -247,15 +250,24 @@ function textToSvg(item, dark) {
   );
 }
 
-async function imageToSvg(item) {
+/** Picture as a data URL, with its colors adapted if they have to be. */
+async function pictureData(item, dark) {
+  const { img, loaded } = getPicture(item.asset);
+  const source = loaded && pictureSource(item, dark);
+  if (source && source !== img) return source.toDataURL();
   const response = await fetch(assetUrl(item.asset));
   if (!response.ok) return '';
   const blob = await response.blob();
-  const data = await new Promise((resolve) => {
+  return new Promise((resolve) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result);
     reader.readAsDataURL(blob);
   });
+}
+
+async function imageToSvg(item, dark) {
+  const data = await pictureData(item, dark);
+  if (!data) return '';
   const [cx, cy, cw, ch] = item.crop;
   const [fullW, fullH] = [item.w / cw, item.h / ch];
   const [w, h] = [short(item.w), short(item.h)];

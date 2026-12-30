@@ -3,6 +3,24 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 follows [Semantic Versioning](https://semver.org/).
 
+## [0.5.0] - 2026-12-30
+
+### Added
+
+- Screenshots of documents adapt to the theme: on the dark board they are shown with a dark background and
+  light text, and in the exports too. It can be changed for each picture.
+
+### Changed
+
+- Going to 100 % and showing everything move the board smoothly instead of jumping.
+- Cropping a picture is easier to understand: what will be cut off goes dark, the edges that can be dragged
+  stand out, and there are buttons to crop and to cancel. A click outside the picture also crops it.
+
+### Fixed
+
+- The animation of a board that opens was not smooth.
+- The actions of the selection moved away when rotating it, so it was hard to rotate it again.
+
 ## [0.4.0] - 2026-12-30
 
 ### Added
@@ -73,6 +91,7 @@ follows [Semantic Versioning](https://semver.org/).
 
 First version: pens, erasers, pictures, text, shapes, themes, export and autosave.
 
+[0.5.0]: https://github.com/Guillermo-GJ/tiza/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Guillermo-GJ/tiza/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Guillermo-GJ/tiza/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/Guillermo-GJ/tiza/compare/v0.2.0...v0.2.1

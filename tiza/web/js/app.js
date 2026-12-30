@@ -4,10 +4,12 @@ import { DEFAULT_PENS } from './editor/pens.js';
 import { reasonOf, setLanguage, systemLanguage, t } from './i18n.js';
 import { openLibrary } from './library.js';
 import './pen-pointer.js';
-import { toast, transition } from './ui.js';
+import { preparePictures } from './render.js';
+import { growFrom, h, reducedMotion, toast, transition } from './ui.js';
 import { announceUpdate } from './updates.js';
 
-const root = document.getElementById('app');
+let root = document.getElementById('app');
+let covered = null; // the library, while a board grows on top of it
 const html = document.documentElement;
 
 const settings = {
@@ -43,8 +45,8 @@ function changeLanguage(language) {
   saveSettings();
 }
 
-/** Open a board, or the library when there is no id. */
-async function navigate(id, { replace = false } = {}) {
+/** Open a board, growing out of the element `from`, or the library when there is no id. */
+async function navigate(id, { replace = false, from } = {}) {
   const turn = ++navigations;
   const isOutdated = () => turn !== navigations; // another one started while this one was loading
   const url = id ? `#${id}` : '/';
@@ -55,6 +57,7 @@ async function navigate(id, { replace = false } = {}) {
     const content = await loadLibrary().catch((error) => error);
     if (isOutdated()) return;
     return transition(() => {
+      covered?.remove();
       editor?.destroy();
       editor = null;
       openLibrary(root, { content, open: navigate, toggleTheme, changeLanguage });
@@ -72,7 +75,8 @@ async function navigate(id, { replace = false } = {}) {
     );
   }
   if (isOutdated()) return;
-  return transition(() => {
+  const open = () => {
+    covered?.remove();
     editor?.destroy();
     editor = new Editor(root, board, {
       settings,
@@ -80,7 +84,19 @@ async function navigate(id, { replace = false } = {}) {
       toggleTheme,
       leave: (next) => navigate(next, { replace: true }),
     });
-  });
+  };
+  if (!from || reducedMotion()) return transition(open);
+
+  // The board grows on top of the library, which stays in its place until it is covered.
+  await preparePictures(board.content.items, html.dataset.theme === 'dark');
+  if (isOutdated()) return;
+  const library = root;
+  const box = from.getBoundingClientRect();
+  root = h('div');
+  document.body.append(root);
+  open();
+  covered = library;
+  growFrom(editor.element, box, library).then(() => library.remove());
 }
 
 addEventListener('popstate', () => {

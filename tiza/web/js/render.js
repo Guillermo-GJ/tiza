@@ -2,8 +2,10 @@
 import { assetUrl } from './api.js';
 import { inkColor } from './color.js';
 import { A4, traceOutline, tracePath } from './geometry.js';
+import { invertPixels, toneOf } from './picture-tone.js';
 
 export const PAPER_COLOR = { light: '#ffffff', dark: '#31302e' };
+const INK_COLOR = { light: '#1b1f24', dark: '#eeece6' };
 export const FONT = 'Ubuntu, system-ui, "Segoe UI", Roboto, sans-serif';
 export const LINE_HEIGHT = 1.3;
 export const GRID_STEP = 24;
@@ -32,6 +34,64 @@ export function getPicture(asset, onLoad) {
   }
   if (!picture.loaded && onLoad) picture.ready.then((ok) => ok && onLoad());
   return picture;
+}
+
+const MAX_ADAPTED_AREA = 8e6; // px; bigger pictures lose some detail when they are adapted
+const SAMPLE_SIDE = 160;
+
+/** Copy of a picture on a canvas, smaller if it does not fit. */
+function copyPicture(img, scale) {
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return { canvas, ctx, data: ctx.getImageData(0, 0, canvas.width, canvas.height) };
+}
+
+/** Tone that lets a loaded picture adapt to the theme (see picture-tone.js). */
+export function pictureTone(asset, options) {
+  const { img } = getPicture(asset);
+  const scale = Math.min(1, SAMPLE_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+  return toneOf(copyPicture(img, scale).data.data, options);
+}
+
+const isAdapted = (item, dark) => Boolean(item.tone) && (item.tone === 'dark') !== Boolean(dark);
+
+/** Whether a picture still has to be adapted, which takes a while, to be drawn with a theme. */
+export const needsAdapting = (item, dark) =>
+  isAdapted(item, dark) && !pictures.get(item.asset)?.adapted;
+
+const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+
+/** What to draw for a loaded picture: the original, or a canvas with its colors adapted. */
+export function pictureSource(item, dark) {
+  const picture = getPicture(item.asset);
+  if (!isAdapted(item, dark)) return picture.img;
+  if (!picture.adapted) {
+    const { img } = picture;
+    const area = img.naturalWidth * img.naturalHeight;
+    const { canvas, ctx, data } = copyPicture(img, Math.min(1, Math.sqrt(MAX_ADAPTED_AREA / area)));
+    const theme = dark ? 'dark' : 'light';
+    invertPixels(data.data, channels(PAPER_COLOR[theme]), channels(INK_COLOR[theme]));
+    ctx.putImageData(data, 0, 0);
+    picture.adapted = canvas;
+  }
+  return picture.adapted;
+}
+
+const PREPARATION = 200; // ms
+
+/** Have the pictures of a board ready to be drawn, unless they take too long. */
+export async function preparePictures(items, dark) {
+  const start = performance.now();
+  const timeout = new Promise((resolve) => setTimeout(resolve, PREPARATION));
+  await Promise.race([loadPictures(items), timeout]);
+  for (const item of items) {
+    if (performance.now() - start > PREPARATION) return;
+    if (item.type === 'image' && pictures.get(item.asset)?.loaded) pictureSource(item, dark);
+  }
 }
 
 export const loadPictures = (items) =>
@@ -87,7 +147,7 @@ export function drawItem(ctx, item, { dark, zoom = 1, onLoad } = {}) {
   ctx.save();
   ctx.translate(item.x, item.y);
   ctx.rotate(item.angle || 0);
-  if (item.type === 'image') drawImage(ctx, item, onLoad);
+  if (item.type === 'image') drawImage(ctx, item, dark, onLoad);
   else drawText(ctx, item, dark);
   ctx.restore();
 }
@@ -108,19 +168,20 @@ function drawStroke(ctx, stroke, dark, zoom) {
   ctx.globalAlpha = 1;
 }
 
-function drawImage(ctx, item, onLoad) {
-  const { img, loaded } = getPicture(item.asset, onLoad);
+function drawImage(ctx, item, dark, onLoad) {
+  const { loaded } = getPicture(item.asset, onLoad);
   const [left, top] = [-item.w / 2, -item.h / 2];
   if (!loaded) {
     ctx.fillStyle = 'rgba(128, 128, 128, .15)';
     ctx.fillRect(left, top, item.w, item.h);
     return;
   }
-  const { naturalWidth: W, naturalHeight: H } = img;
+  const source = pictureSource(item, dark);
+  const [W, H] = [source.naturalWidth ?? source.width, source.naturalHeight ?? source.height];
   const [cx, cy, cw, ch] = item.crop;
   ctx.scale(item.flipX || 1, item.flipY || 1);
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(img, cx * W, cy * H, cw * W, ch * H, left, top, item.w, item.h);
+  ctx.drawImage(source, cx * W, cy * H, cw * W, ch * H, left, top, item.w, item.h);
 }
 
 function drawText(ctx, item, dark) {
